@@ -61,50 +61,50 @@ const APP_CONFIG = {
   DEPARTMENTS_SEED: [
     {
       dept_id: 'DEP-01',
-      name_am: 'የአባላት እንክብካቤና ክትትል ክፍል',
+      name_am: '1. የአባላት እንክብካቤና ክትትል ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'በብሎክ፣ ዲፓርትመንት፣ ጉብሬና ክፍላት አስተዳደራዊ እንክብካቤና ክትትል (ከንስሓ ቤተሰብ መዋቅር የተለየ)',
+      mandate_scope: 'በ16 ዶርም ብሎኮች (8 ወንድ/8 ሴት)፣ ዲፓርትመንትና ጉብሬ አስተዳደራዊ ክትትል («ኖላዊ» አፕ)፣ ጉባኤ አዳምና አንስት ሎጂስቲክስ፣ በመንፈሰ ርኩስ የሚታመሙ የ7 ዕለታት ጸሎትና ዲያቆናት ኮሚቴ፣ ወደ ግቢ ጉባኤ የማይመጡ ፕሮጀክቶች (ከቤተሰብ መዋቅር እና ከአጽራረ ቤ/ክ የተለየ)',
       privacy_rule: 'ADMINISTRATIVE_ONLY',
       status: 'ACTIVE'
     },
     {
       dept_id: 'DEP-02',
-      name_am: 'የምክክር ክፍል',
+      name_am: '2. የምክክር አገልግሎት ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'የምክክር አገልግሎት፣ ምክረ አበው፣ ጉባኤ አንስት እና ጉባኤ አዳም',
+      mandate_scope: 'ባለ 3 ደረጃ የምክክር ኬዝ አፈታት፣ ምክረ አበው (3 ዙር)፣ ጉባኤ አዳም ይዘትና እንግዶች፣ የ1ኛ ዓመት የአስኳላ ቲቶሪያል (5 ዙር)፣ ሳምንታዊ የሥነ ልቦናና መንፈሳዊ ጽሑፍና የቦት ፈጣን ምላሽ',
       privacy_rule: 'STRICT_PRIVATE_NO_CASE_DETAILS',
       status: 'ACTIVE'
     },
     {
       dept_id: 'DEP-03',
-      name_am: 'የዕቅበተ እምነት ክፍል',
+      name_am: '3. የንስሐ አባት አገልግሎት ማስተባበሪያ ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'ከሃይማኖታዊ አስተምህሮ አንጻር ክትትልና ድጋፍ (መምህራን እና መረጃ ን/ን/ክፍላት)',
-      privacy_rule: 'STRICT_PRIVATE_NO_CASE_DETAILS',
+      mandate_scope: 'በንስሐ አባት ጥላ ሥር የተዋቀረው የቤተሰብ ኅብረት መዋቅር (14 ንስሐ አባቶች፣ 200+ ቤተሰቦች፣ 2,474 አባላት፣ 3 ተወካዮች/አባት፣ 1 አባት+1 እናት+7–8 ልጆች)፣ ወርሐዊ የንስሐ ጉባኤ፣ የሕይወት ቀን/ምሥጢረ ቁርባን (3 ዙር) እና የካህናት ስልጠና',
+      privacy_rule: 'CONFESSION_PRIVATE_UNDER_FATHERS',
       status: 'ACTIVE'
     },
     {
       dept_id: 'DEP-04',
-      name_am: 'የንስሐ አባት አገልግሎት ማስተባበሪያ ክፍል',
+      name_am: '4. የአቅም ማጎልበቻና ስልጠና ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'የንስሓ አባቶችና የንስሓ ቤተሰብ መዋቅር ማስተባበር፣ ወርሐዊ ጉባኤና የሕይወት ቀን',
-      privacy_rule: 'CONFESSION_PRIVATE_SEPARATE_FROM_ADMIN',
-      status: 'ACTIVE'
-    },
-    {
-      dept_id: 'DEP-05',
-      name_am: 'የአቅም ማጎልበቻና ስልጠና ክፍል',
-      head_person_id: '',
-      mandate_scope: 'የአባላትና አመራሮች ስልጠና፣ የተተኪ አመራር ማብቂያ እና የክህሎት ድጋፍ',
+      mandate_scope: 'ተተኪ ሥራ አመራር ስልጠና ደረጃ 1 (40) እና ደረጃ 2 (6)፣ የጠቅላላ አባላት ስልጠና (3+)፣ ወቅታዊ ውይይት (3)፣ የአመራሮች ስልጠና (5)፣ የተመራቂዎች ማብቂያ (5)፣ ቨርቹዋል ስልጠና፣ የብሎክ ተወካዮች ስልጠና እና ጉባኤ አንስት ይዘት/እንግዶች',
       privacy_rule: 'STANDARD',
       status: 'ACTIVE'
     },
     {
-      dept_id: 'DEP-06',
-      name_am: 'የመረጃ ማደራጃ ክፍል',
+      dept_id: 'DEP-05',
+      name_am: '5. የመረጃ ማደራጃ ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'የአባላት ምዝገባ፣ ዲጂታል መረጃ ቋትና ስታቲስቲክስ ማደራጀት (ከሚዲያ የተለየ)',
-      privacy_rule: 'DATA_PROTECTED_NOT_MEDIA',
+      mandate_scope: 'የአባላት ዲጂታል ፖርታል (2,476)፣ ቴሌግራም ቦት (@WKUGG_19_Bot — 1,016)፣ SMS ቅስቀሳ፣ የአባላት ዝርዝር (በባች/ዲፓርትመንት/ጾታ)፣ የቅበላ አዳዲስ አባላት መረጃ፣ ንጽጽራዊ መረጃ እና የተመራቂዎች መጽሔት (ያለ ፎቶ/ቪዲዮ እና ዐውደ ርዕይ)',
+      privacy_rule: 'DATA_PROTECTED_NO_MEDIA',
+      status: 'ACTIVE'
+    },
+    {
+      dept_id: 'DEP-06',
+      name_am: '6. የዕቅበተ እምነት ንዑስ ክፍል',
+      head_person_id: '',
+      mandate_scope: 'የአጽራረ ቤተ ክርስቲያን እንቅስቃሴ ክትትልና ምላሽ (6 ኬዝ ዓይነቶች፦ ፕሮቴስታንት፣ ሙስሊም፣ ኢቲዝም፣ ቅባት፣ ቤተሰብ/ጓደኛ፣ ፆታ)፤ 2 ውስጣዊ ክፍላት (የመምህራን ን/ን/ክ እና የመረጃ ን/ን/ክ)፣ የጥያቄ ሳጥን፣ Book Review እና Open Dialogue',
+      privacy_rule: 'STRICT_PRIVATE_NO_CASE_DETAILS',
       status: 'ACTIVE'
     }
   ]

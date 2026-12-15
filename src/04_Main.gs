@@ -10,6 +10,8 @@ function onOpen() {
     .addSeparator()
     .addItem('3. አውቶማቲክ ማንቂያዎችን አብራ (2 Triggers)', 'menuInstallTriggers')
     .addItem('4. አውቶማቲክ ማንቂያዎችን አጥፋ', 'menuRemoveTriggers')
+    .addSeparator()
+    .addItem('5. የ6ቱ ክፍላት ዋና ዕቅድና ተግባራት ጫን', 'menuSeedMasterPlan')
     .addToUi();
 }
 
@@ -63,11 +65,20 @@ function apiBootstrap(token) {
     const planner = Planner.getOverview(user, todayStr_());
     const notifications = Notifications.listForUser(user);
     const adminSettings = user.system_role === APP_CONFIG.ROLES.CHAIR ? SettingsMgr.getAdminData(user) : null;
+    const plans = Plans.list(user);
+    const allDecisions = Db.getAll(APP_CONFIG.SHEETS.DECISIONS);
+    const directives = Auth.isMainExec(user)
+      ? allDecisions.slice().reverse()
+      : allDecisions.filter(function(dc) {
+          return dc.dept_id === user.dept_id || dc.dept_id === 'ALL' || dc.owner_id === user.person_id;
+        }).reverse();
 
     return {
       user: user,
       dashboard: dashboard,
+      plans: plans,
       tasks: tasks,
+      directives: directives,
       people: people,
       departments: depts,
       calls: calls,
@@ -299,5 +310,56 @@ function apiRunHealthCheck(token) {
   return safeRun_(function() {
     const user = Auth.requireSession(token);
     return HealthCheck.run(user);
+  });
+}
+
+/* ==================== v2.0 MASTER PLAN & SEED APIs ==================== */
+
+function apiSeedMasterPlan(token, replaceOld) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return MasterPlanSeed.seed(user, replaceOld === true);
+  });
+}
+
+function apiUpdatePlan(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Plans.update(user, payload);
+  });
+}
+
+function apiDeletePlan(token, planId) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Plans.remove(user, planId);
+  });
+}
+
+function apiUpdateTask(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Tasks.update(user, payload);
+  });
+}
+
+function apiDeleteTask(token, taskId) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Tasks.remove(user, taskId);
+  });
+}
+
+function apiCreatePlan(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Plans.create(user, payload);
+  });
+}
+
+function apiUpdatePlanStatus(token, planId, status) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Plans.updateStatus(user, planId, status);
   });
 }

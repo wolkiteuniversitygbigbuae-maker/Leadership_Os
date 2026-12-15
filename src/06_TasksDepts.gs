@@ -147,7 +147,51 @@ const Tasks = {
     });
     Audit.log(user, 'TASK_STATUS', 'TASKS', taskId, 'ሁኔታ -> ' + status);
     return updated;
+  },
+
+  update: function(user, payload) {
+    const taskId = String(payload.task_id || '').trim();
+    if (!taskId) throw new Error('የተግባሩ መለያ አልተሰጠም።');
+    const existing = Db.getAll(APP_CONFIG.SHEETS.TASKS, true).find(function(t) { return t.task_id === taskId; });
+    if (!existing) throw new Error('ተግባሩ አልተገኘም።');
+    if (!Auth.isMainExec(user) && existing.dept_id !== user.dept_id && existing.owner_id !== user.person_id) {
+      throw new Error('ይህን ተግባር ለማስተካከል ፈቃድ የለዎትም።');
+    }
+
+    const patch = {};
+    if (payload.title_am !== undefined) {
+      const t = String(payload.title_am).trim();
+      if (!t) throw new Error('የተግባሩ ርዕስ ባዶ ሊሆን አይችልም።');
+      patch.title_am = t;
+    }
+    if (payload.dept_id !== undefined && Auth.isMainExec(user)) patch.dept_id = String(payload.dept_id).trim();
+    if (payload.plan_id !== undefined) patch.plan_id = String(payload.plan_id).trim();
+    if (payload.owner_id !== undefined) patch.owner_id = String(payload.owner_id).trim() || user.person_id;
+    if (payload.priority !== undefined && ['P0','P1','P2','P3'].indexOf(payload.priority) !== -1) patch.priority = payload.priority;
+    if (payload.due_date !== undefined) patch.due_date = String(payload.due_date).slice(0, 10);
+    if (payload.est_minutes !== undefined) patch.est_minutes = Math.max(5, parseInt(payload.est_minutes || '30', 10) || 30);
+    if (payload.is_fixed !== undefined) patch.is_fixed = (payload.is_fixed === true || String(payload.is_fixed) === 'true');
+    if (payload.status !== undefined && ['OPEN', 'IN_PROGRESS', 'DONE'].indexOf(payload.status) !== -1) {
+      patch.status = payload.status;
+      patch.completed_at = payload.status === 'DONE' ? nowIso_() : '';
+    }
+
+    const updated = Db.updateById(APP_CONFIG.SHEETS.TASKS, 'task_id', taskId, patch);
+    Audit.log(user, 'TASK_EDIT', 'TASKS', taskId, (patch.title_am || existing.title_am));
+    return updated;
+  },
+
+  remove: function(user, taskId) {
+    const existing = Db.getAll(APP_CONFIG.SHEETS.TASKS, true).find(function(t) { return t.task_id === taskId; });
+    if (!existing) throw new Error('ተግባሩ አልተገኘም።');
+    if (!Auth.isMainExec(user) && existing.dept_id !== user.dept_id && existing.created_by !== user.person_id) {
+      throw new Error('ይህን ተግባር ለማጥፋት ፈቃድ የለዎትም።');
+    }
+    Db.deleteById(APP_CONFIG.SHEETS.TASKS, 'task_id', taskId);
+    Audit.log(user, 'TASK_DELETE', 'TASKS', taskId, existing.title_am);
+    return { deleted: true, task_id: taskId };
   }
+
 };
 
 /**
@@ -157,7 +201,7 @@ const Tasks = {
 const Handoffs = {
   create: function(user, payload) {
     const targetDept = payload.target_dept_id;
-    if (['DEP-02', 'DEP-03'].indexOf(targetDept) === -1) {
+    if (['DEP-02', 'DEP-06', 'DEP-03'].indexOf(targetDept) === -1) {
       throw new Error('ቅብብሎሽ የሚላከው ወደ ምክክር (DEP-02) ወይም ዕቅበተ እምነት (DEP-03) ብቻ ነው።');
     }
     const urgency = ['P0', 'P1', 'P2'].indexOf(payload.urgency) !== -1 ? payload.urgency : 'P1';

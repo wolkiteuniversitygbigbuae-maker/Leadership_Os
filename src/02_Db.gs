@@ -171,5 +171,35 @@ const Db = {
       description_am: descAm || '',
       updated_at: nowIso_()
     });
+  },
+
+  /**
+   * ረድፍን በID በLockService ደኅንነት ያጠፋል።
+   */
+  deleteById: function(sheetName, idField, idVal) {
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(APP_CONFIG.LOCK_TIMEOUT_MS)) {
+      throw new Error('ሲስተሙ በሌላ ጽሑፍ ተይዟል። እባክዎ ደግመው ይሞክሩ።');
+    }
+    try {
+      const ss = getSpreadsheet_();
+      const sh = ss.getSheetByName(sheetName);
+      if (!sh || sh.getLastRow() < 2) return false;
+      const values = sh.getDataRange().getValues();
+      const headers = values[0].map(function(h) { return String(h).trim(); });
+      const idCol = headers.indexOf(idField);
+      if (idCol === -1) throw new Error('መለያ ዓምድ አልተገኘም፦ ' + idField);
+      for (let i = values.length - 1; i >= 1; i--) {
+        if (String(values[i][idCol]) === String(idVal)) {
+          sh.deleteRow(i + 1);
+          this.invalidate(sheetName);
+          return true;
+        }
+      }
+      return false;
+    } finally {
+      lock.releaseLock();
+    }
   }
+
 };

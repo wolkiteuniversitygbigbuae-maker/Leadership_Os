@@ -448,6 +448,10 @@ const SettingsMgr = {
     return this.getAdminData(user);
   }
 };
+
+/**
+ * የGoogle Drive ሙሉ ፈቃድ (Read+Write) መስጫ ረዳት (አንድ ጊዜ ብቻ ከApps Script ይነሳል)
+ */
 function authorizeDrivePermission() {
   const name = 'Leadership OS Backups';
   const it = DriveApp.getFoldersByName(name);
