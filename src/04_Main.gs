@@ -1,0 +1,303 @@
+/**
+ * 04_Main.gs — ዋና መግቢያ (doGet, onOpen) እና የClient-Server API ራውተር
+ */
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('⚡ Leadership OS')
+    .addItem('1. 15ቱን ሽቶች ፍጠር / አዘምን (Migration-Safe)', 'setupLeadershipOS')
+    .addItem('2. የሰብሳቢ (CHAIR) አካውንት ፍጠር', 'promptCreateChairAccount')
+    .addSeparator()
+    .addItem('3. አውቶማቲክ ማንቂያዎችን አብራ (2 Triggers)', 'menuInstallTriggers')
+    .addItem('4. አውቶማቲክ ማንቂያዎችን አጥፋ', 'menuRemoveTriggers')
+    .addToUi();
+}
+
+function doGet() {
+  return HtmlService.createTemplateFromFile('Index')
+    .evaluate()
+    .setTitle(APP_CONFIG.APP_NAME)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+function safeRun_(fn) {
+  try {
+    return { ok: true, data: fn() };
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    return { ok: false, error: msg };
+  }
+}
+
+/* ==================== PUBLIC AUTH APIs ==================== */
+
+function apiLogin(identifier, passcode) {
+  return safeRun_(function() { return Auth.login(identifier, passcode); });
+}
+
+function apiLogout(token) {
+  return safeRun_(function() { return Auth.logout(token); });
+}
+
+function apiChangePasscode(token, oldPass, newPass) {
+  return safeRun_(function() { return Auth.changeOwnPasscode(token, oldPass, newPass); });
+}
+
+/* ==================== SINGLE BOOTSTRAP API ==================== */
+
+function apiBootstrap(token) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    const dashboard = Dashboard.getData(user);
+    const tasks = Tasks.list(user, {});
+    const people = People.list(user);
+    const depts = Db.getAll(APP_CONFIG.SHEETS.DEPARTMENTS);
+    const calls = user.system_role === APP_CONFIG.ROLES.CHAIR ? Calls.getQueue(user) : null;
+    const secretaryHub = Auth.isMainExec(user) ? Secretary.getHub(user) : null;
+    const analytics = Auth.isMainExec(user) ? Secretary.getAnalytics(user) : null;
+    const planner = Planner.getOverview(user, todayStr_());
+    const notifications = Notifications.listForUser(user);
+    const adminSettings = user.system_role === APP_CONFIG.ROLES.CHAIR ? SettingsMgr.getAdminData(user) : null;
+
+    return {
+      user: user,
+      dashboard: dashboard,
+      tasks: tasks,
+      people: people,
+      departments: depts,
+      calls: calls,
+      secretary_hub: secretaryHub,
+      analytics: analytics,
+      planner: planner,
+      notifications: notifications,
+      admin_settings: adminSettings
+    };
+  });
+}
+
+/* ==================== TASK & DEPT APIs ==================== */
+
+function apiQuickAddTask(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Tasks.quickAdd(user, payload);
+  });
+}
+
+function apiShiftTaskToTomorrow(token, taskId) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Tasks.shiftToTomorrow(user, taskId);
+  });
+}
+
+function apiUpdateTaskStatus(token, taskId, status) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Tasks.updateStatus(user, taskId, status);
+  });
+}
+
+function apiCreateHandoff(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Handoffs.create(user, payload);
+  });
+}
+
+/* ==================== PEOPLE & CALLS APIs ==================== */
+
+function apiSavePerson(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return People.save(user, payload);
+  });
+}
+
+function apiLogCall(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Calls.logOutcome(user, payload);
+  });
+}
+
+/* ==================== CHAIR ENCOURAGEMENT & EXAM MODE ==================== */
+
+function apiSendEncouragement(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Encouragement.send(user, payload);
+  });
+}
+
+function apiAckEncouragement(token, notifId) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Encouragement.acknowledge(user, notifId);
+  });
+}
+
+function apiToggleExamMode(token, enabled) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Dashboard.toggleExamMode(user, enabled);
+  });
+}
+
+/* ==================== SECRETARY HUB & REPORTING APIs ==================== */
+
+function apiSubmitWeeklyReport(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Secretary.submitWeeklyReport(user, payload);
+  });
+}
+
+function apiReviewReport(token, reportId, status) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Secretary.reviewReport(user, reportId, status);
+  });
+}
+
+function apiCreateMeeting(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Secretary.createMeeting(user, payload);
+  });
+}
+
+function apiAddDecision(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Secretary.addDecision(user, payload);
+  });
+}
+
+function apiConvertDecisionToTask(token, decisionId) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Secretary.convertDecisionToTask(user, decisionId);
+  });
+}
+
+function apiIssueDocNumber(token, subjectAm) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Secretary.issueOfficialDocNumber(user, subjectAm);
+  });
+}
+
+/* ==================== PHASE 3: SMART PLANNER & TIME-BLOCK APIs ==================== */
+
+function apiGetPlannerOverview(token, dateStr) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Planner.getOverview(user, dateStr);
+  });
+}
+
+function apiClarifyPlan(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Planner.clarifyPlan(user, payload);
+  });
+}
+
+function apiApprovePlan(token, proposal) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Planner.approvePlan(user, proposal);
+  });
+}
+
+function apiAddDailyBlock(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Planner.addDailyBlock(user, payload);
+  });
+}
+
+function apiUpdateDailyBlock(token, blockId, status, reviewNote) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Planner.updateDailyBlock(user, blockId, status, reviewNote);
+  });
+}
+
+function apiEveningRollover(token) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Planner.eveningRollover(user);
+  });
+}
+
+function apiSaveWeeklyPlan(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Planner.saveWeeklyPlan(user, payload);
+  });
+}
+
+/* ==================== PHASE 4 & 5: MEETINGS, NOTIFS, TRIGGERS, BACKUP & SETTINGS ==================== */
+
+function apiUpdateMeeting(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Secretary.updateMeeting(user, payload);
+  });
+}
+
+function apiUpdateDecisionStatus(token, decisionId, status) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Secretary.updateDecisionStatus(user, decisionId, status);
+  });
+}
+
+function apiMarkNotifRead(token, notifId) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Notifications.markRead(user, notifId);
+  });
+}
+
+function apiUpdateHandoffStatus(token, notifId, stageAm) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Notifications.updateHandoffStatus(user, notifId, stageAm);
+  });
+}
+
+function apiUpdateSettings(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return SettingsMgr.update(user, payload);
+  });
+}
+
+function apiManageTriggers(token, action) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return Triggers.manage(user, action);
+  });
+}
+
+function apiCreateBackup(token, mode) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return mode === 'json' ? Backup.exportJson(user) : Backup.createDriveSnapshot(user);
+  });
+}
+
+function apiRunHealthCheck(token) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return HealthCheck.run(user);
+  });
+}

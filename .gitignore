@@ -1,0 +1,27 @@
+# Google Apps Script clasp local binding (contains Script ID)
+.clasp.json
+.claspignore
+
+# Environment & Secrets
+.env
+.env.*
+*.secret
+*private*
+*token*
+*.pem
+*.key
+
+# Private Member Data / Local Exports (NEVER commit member data or phone numbers)
+*.csv
+*.xlsx
+*.xls
+*.pdf
+data/
+exports/
+backups/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+node_modules/

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <title>Leadership OS — የአመራር ማዕከል</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-badge">⚡ Leadership OS — የአመራር ማዕከል</div>
+      <h1>እንኳን በደህና መጡ</h1>
+      <p>የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ የአባላት ጉዳይ ክፍል የአመራር ሥርዓት</p>
+      <form id="loginForm">
+        <div class="field">
+          <label>ስልክ ቁጥር ወይም መለያ ID</label>
+          <input id="loginId" type="text" placeholder="09XXXXXXXX ወይም PER-0001" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label>ሚስጥር ቁጥር (Passcode)</label>
+          <input id="loginPass" type="password" placeholder="••••••" required autocomplete="current-password">
+        </div>
+        <button id="loginBtn" type="submit" class="btn btn-primary btn-block">ግባ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="appView" class="hidden">
+    <header class="topbar">
+      <div>
+        <div class="topbar-title">⚡ የአመራር ማዕከል</div>
+        <div id="userSubtitle" class="topbar-sub">...</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm notif-wrap" onclick="openNotifModal()" title="ማንቂያዎችና ቅብብሎሽ">
+          🔔<span id="notifBadge" class="notif-badge hidden">0</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="openPassModal()" title="ሚስጥር ቁጥር ቀይር">🔑</button>
+        <button class="btn btn-ghost btn-sm" onclick="refreshAll()" title="አድስ">🔄</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" title="ገጽታ ቀይር">🌓</button>
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()">ውጣ</button>
+      </div>
+    </header>
+
+    <div class="shell">
+      <aside id="sidebarNav" class="sidebar"></aside>
+      <main id="mainContent" class="main-content"></main>
+    </div>
+
+    <button class="fab" onclick="openQuickTaskModal()">+ ፈጣን ሥራ</button>
+    <nav id="bottomNav" class="bottom-nav"></nav>
+  </div>
+
+  <!-- QUICK TASK MODAL -->
+  <div id="quickTaskModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="card-hdr">
+        <div class="card-title">+ ፈጣን ተጨማሪ ሥራ / ውክልና</div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('quickTaskModal')">✕</button>
+      </div>
+      <form id="quickTaskForm">
+        <div class="field">
+          <label>የተግባሩ ርዕስ (በአማርኛ)</label>
+          <input id="qtTitle" required placeholder="ለምሳሌ፦ የታኅሣሥ 18 የሕይወት ቀን አዳራሽ ማረጋገጥ">
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>ቅድሚያ (Priority)</label>
+            <select id="qtPriority">
+              <option value="P0">P0 — አስቸኳይ (ዛሬ ቅድሚያ)</option>
+              <option value="P1" selected>P1 — ቀዳሚ</option>
+              <option value="P2">P2 — መደበኛ</option>
+              <option value="P3">P3 — የሚቆይ</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>ቀነ-ገደብ</label>
+            <input id="qtDue" type="date" required>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>ግምታዊ ጊዜ (ደቂቃ)</label>
+            <input id="qtMin" type="number" value="30" min="5" max="480">
+          </div>
+          <div class="field">
+            <label>የሚመለከተው ክፍል</label>
+            <select id="qtDept"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>ኃላፊ / ተወካይ (አማራጭ)</label>
+          <select id="qtOwner"></select>
+        </div>
+        <div class="field" style="display:flex;align-items:center;gap:8px;">
+          <input id="qtFixed" type="checkbox" style="width:auto;">
+          <label for="qtFixed" style="margin:0;">ቋሚ ቀጠሮ ነው (Fixed — በራስ-ሰር አይሸጋገር)</label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">መዝግብ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- CALL OUTCOME MODAL -->
+  <div id="callModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="card-hdr">
+        <div class="card-title">📞 የስልክ ጥሪ ውጤት መመዝገቢያ</div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('callModal')">✕</button>
+      </div>
+      <form id="callForm">
+        <input type="hidden" id="cmPersonId">
+        <input type="hidden" id="cmFollowupId">
+        <div id="cmPersonLabel" style="font-weight:700;margin-bottom:12px;"></div>
+        <div class="field">
+          <label>የጥሪው ዓላማ</label>
+          <input id="cmPurpose" value="የአገልግሎት ክትትልና ማበረታቻ">
+        </div>
+        <div class="field">
+          <label>ውጤት / የተነጋገራችሁት</label>
+          <textarea id="cmOutcome" required placeholder="በአጭሩ ውጤቱን ይጻፉ..."></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>የፈጀው ደቂቃ</label>
+            <input id="cmDuration" type="number" value="5" min="1" max="120">
+          </div>
+          <div class="field">
+            <label>ቀጣይ የክትትል ቀን (አማራጭ)</label>
+            <input id="cmNextDate" type="date">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-ok btn-block">ውጤቱን መዝግብ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- GENERIC BUMP APPROVAL MODAL -->
+  <div id="bumpModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="card-hdr">
+        <div class="card-title">⚠️ የጊዜ መጨናነቅ ማስጠንቀቂያ</div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('bumpModal')">✕</button>
+      </div>
+      <p id="bumpMsg" style="font-size:13.5px;margin-bottom:16px;"></p>
+      <div class="row-actions">
+        <button id="bumpApproveBtn" class="btn btn-warn">አዎ፣ ወደ ነገ አሸጋግር</button>
+        <button class="btn btn-ghost" onclick="closeModal('bumpModal')">ተወው፣ ሁለቱም ዛሬ ይቆዩ</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- NOTIFICATIONS & HANDOFF INBOX MODAL -->
+  <div id="notifModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="card-hdr">
+        <div class="card-title">🔔 ማንቂያዎችና ምስጢራዊ ቅብብሎሾች</div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('notifModal')">✕</button>
+      </div>
+      <div id="notifListBody"></div>
+    </div>
+  </div>
+
+  <!-- SELF-SERVICE CHANGE PASSCODE MODAL -->
+  <div id="passModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="card-hdr">
+        <div class="card-title">🔑 የራስዎን ሚስጥር ቁጥር (Passcode) መቀየሪያ</div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('passModal')">✕</button>
+      </div>
+      <form id="passForm">
+        <div class="field"><label>የድሮው ሚስጥር ቁጥር</label><input id="pwOld" type="password" required></div>
+        <div class="field"><label>አዲስ ሚስጥር ቁጥር (ቢያንስ 6 ቁምፊ)</label><input id="pwNew" type="password" minlength="6" required></div>
+        <div class="field"><label>አዲሱን ሚስጥር ቁጥር ደግመው ያስገቡ</label><input id="pwConfirm" type="password" minlength="6" required></div>
+        <button type="submit" class="btn btn-primary btn-block">ሚስጥር ቁጥር አዘምን</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT MEETING MINUTES MODAL -->
+  <div id="meetingModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="card-hdr">
+        <div class="card-title">📝 የስብሰባ ቃለ ጉባኤ እና ሁኔታ ማዘመኛ</div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('meetingModal')">✕</button>
+      </div>
+      <form id="meetingEditForm">
+        <input type="hidden" id="emId">
+        <div id="emTitleLbl" style="font-weight:700;margin-bottom:10px;"></div>
+        <div class="field"><label>ሁኔታ</label>
+          <select id="emStatus">
+            <option value="SCHEDULED">የታቀደ (SCHEDULED)</option>
+            <option value="COMPLETED">ተጠናቀቀ (COMPLETED)</option>
+            <option value="CANCELLED">ተሰርዟል (CANCELLED)</option>
+          </select>
+        </div>
+        <div class="field"><label>ተሳታፊዎች (በኮማ የተለዩ)</label><input id="emAttendees" placeholder="ዳግም፣ ምክትል፣ ዋና ጸሐፊ..."></div>
+        <div class="field"><label>አጀንዳ</label><textarea id="emAgenda"></textarea></div>
+        <div class="field"><label>ቃለ ጉባኤ (Minutes)</label><textarea id="emMinutes" placeholder="በስብሰባው የተነሱ ዋና ሐሳቦችና ማጠቃለያ..."></textarea></div>
+        <button type="submit" class="btn btn-ok btn-block">💾 ቃለ ጉባኤ አስቀምጥ</button>
+      </form>
+    </div>
+  </div>
+
+  <?!= include('AppJs'); ?>
+</body>
+</html>
