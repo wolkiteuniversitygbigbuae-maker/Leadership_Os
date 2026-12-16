@@ -5,7 +5,7 @@
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('⚡ Leadership OS')
-    .addItem('1. 15ቱን ሽቶች ፍጠር / አዘምን (Migration-Safe)', 'setupLeadershipOS')
+    .addItem('1. 18ቱን ሽቶች ፍጠር / አዘምን (Migration-Safe)', 'setupLeadershipOS')
     .addItem('2. የሰብሳቢ (CHAIR) አካውንት ፍጠር', 'promptCreateChairAccount')
     .addSeparator()
     .addItem('3. አውቶማቲክ ማንቂያዎችን አብራ (2 Triggers)', 'menuInstallTriggers')
@@ -73,6 +73,10 @@ function apiBootstrap(token) {
           return dc.dept_id === user.dept_id || dc.dept_id === 'ALL' || dc.owner_id === user.person_id;
         }).reverse();
 
+    const careMembers = CareMembers.list(user);
+    const blocksNolawi = BlocksNolawi.list(user);
+    const confessionFathers = ConfessionHub.list(user);
+
     return {
       user: user,
       dashboard: dashboard,
@@ -81,6 +85,9 @@ function apiBootstrap(token) {
       directives: directives,
       people: people,
       departments: depts,
+      care_members: careMembers,
+      blocks_nolawi: blocksNolawi,
+      confession_fathers: confessionFathers,
       calls: calls,
       secretary_hub: secretaryHub,
       analytics: analytics,
@@ -362,4 +369,150 @@ function apiUpdatePlanStatus(token, planId, status) {
     const user = Auth.requireSession(token);
     return Plans.updateStatus(user, planId, status);
   });
+}
+
+/* ==================== v7.0 MOBILE MODULES APIs ==================== */
+
+function apiImportCareMembers(token, rows) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareMembers.importCareOnly(user, rows);
+  });
+}
+
+function apiAssignCareMembers(token, memberIds, subDeptId) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareMembers.assignToSubDept(user, memberIds, subDeptId);
+  });
+}
+
+function apiMarkCareMemberChecked(token, memberId, note) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareMembers.markChecked(user, memberId, note);
+  });
+}
+
+function apiSaveBlockNolawi(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return BlocksNolawi.save(user, payload);
+  });
+}
+
+function apiToggleBlockReported(token, blockId, reported) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return BlocksNolawi.toggleReported(user, blockId, reported);
+  });
+}
+
+function apiSyncNolawi(token) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return BlocksNolawi.syncFromNolawi(user);
+  });
+}
+
+function apiSaveConfessionFather(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return ConfessionHub.saveFather(user, payload);
+  });
+}
+
+function apiRequestPrayerSupport(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return PrayerSupport.request(user, payload);
+  });
+}
+
+function apiSendTelegramBroadcast(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return TelegramBridge.broadcast(user, payload);
+  });
+}
+
+/* ==================== ANDROID APK / EXTERNAL REST BRIDGE (doPost) ==================== */
+
+/**
+ * የAndroid APK (Capacitor) መተግበሪያ ከApps Script ጋር በHTTPS POST እንዲገናኝ የሚያስችል ራውተር።
+ * Request body: JSON { "fn": "apiBootstrap", "args": [token, ...] }
+ */
+function doPost(e) {
+  let out;
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const req = JSON.parse(raw);
+    const fnName = String(req.fn || '').trim();
+    const args = Array.isArray(req.args) ? req.args : [];
+
+    const allowedFns = {
+      apiLogin: apiLogin,
+      apiLogout: apiLogout,
+      apiChangePasscode: apiChangePasscode,
+      apiBootstrap: apiBootstrap,
+      apiQuickAddTask: apiQuickAddTask,
+      apiShiftTaskToTomorrow: apiShiftTaskToTomorrow,
+      apiUpdateTaskStatus: apiUpdateTaskStatus,
+      apiUpdateTask: apiUpdateTask,
+      apiDeleteTask: apiDeleteTask,
+      apiCreateHandoff: apiCreateHandoff,
+      apiSavePerson: apiSavePerson,
+      apiLogCall: apiLogCall,
+      apiSendEncouragement: apiSendEncouragement,
+      apiAckEncouragement: apiAckEncouragement,
+      apiToggleExamMode: apiToggleExamMode,
+      apiSubmitWeeklyReport: apiSubmitWeeklyReport,
+      apiReviewReport: apiReviewReport,
+      apiCreateMeeting: apiCreateMeeting,
+      apiUpdateMeeting: apiUpdateMeeting,
+      apiAddDecision: apiAddDecision,
+      apiConvertDecisionToTask: apiConvertDecisionToTask,
+      apiUpdateDecisionStatus: apiUpdateDecisionStatus,
+      apiIssueDocNumber: apiIssueDocNumber,
+      apiGetPlannerOverview: apiGetPlannerOverview,
+      apiClarifyPlan: apiClarifyPlan,
+      apiApprovePlan: apiApprovePlan,
+      apiAddDailyBlock: apiAddDailyBlock,
+      apiUpdateDailyBlock: apiUpdateDailyBlock,
+      apiEveningRollover: apiEveningRollover,
+      apiSaveWeeklyPlan: apiSaveWeeklyPlan,
+      apiMarkNotifRead: apiMarkNotifRead,
+      apiUpdateHandoffStatus: apiUpdateHandoffStatus,
+      apiUpdateSettings: apiUpdateSettings,
+      apiManageTriggers: apiManageTriggers,
+      apiCreateBackup: apiCreateBackup,
+      apiRunHealthCheck: apiRunHealthCheck,
+      apiSeedMasterPlan: apiSeedMasterPlan,
+      apiCreatePlan: apiCreatePlan,
+      apiUpdatePlan: apiUpdatePlan,
+      apiUpdatePlanStatus: apiUpdatePlanStatus,
+      apiDeletePlan: apiDeletePlan,
+      apiImportCareMembers: apiImportCareMembers,
+      apiAssignCareMembers: apiAssignCareMembers,
+      apiMarkCareMemberChecked: apiMarkCareMemberChecked,
+      apiSaveBlockNolawi: apiSaveBlockNolawi,
+      apiToggleBlockReported: apiToggleBlockReported,
+      apiSyncNolawi: apiSyncNolawi,
+      apiSaveConfessionFather: apiSaveConfessionFather,
+      apiRequestPrayerSupport: apiRequestPrayerSupport,
+      apiSendTelegramBroadcast: apiSendTelegramBroadcast
+    };
+
+    if (!allowedFns[fnName]) {
+      out = { ok: false, error: 'ያልተፈቀደ API ጥሪ፦ ' + fnName };
+    } else {
+      out = allowedFns[fnName].apply(null, args);
+    }
+  } catch (err) {
+    out = { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+
+  return ContentService
+    .createTextOutput(JSON.stringify(out))
+    .setMimeType(ContentService.MimeType.JSON);
 }

@@ -1,293 +1,108 @@
 <!DOCTYPE html>
-<html lang="am">
+<html lang="am" data-theme="midnight">
 <head>
   <meta charset="UTF-8">
-  <title>Leadership OS — የአመራር ማዕከል</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ቤተ ኖላዊ — የአመራር ማዕከል</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700;800&display=swap" rel="stylesheet">
   <?!= include('Styles'); ?>
 </head>
 <body>
   <div id="toast" class="toast"></div>
 
-  <!-- LOGIN SCREEN -->
+  <!-- QUICK 4-DIGIT PIN LOCK OVERLAY -->
+  <div id="pinOverlay" class="pin-overlay">
+    <div class="seal-emblem">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <h2 style="font-size:18px;font-weight:800;margin-bottom:6px;">ቤተ ኖላዊ ተቆልፏል</h2>
+    <p class="item-meta" style="margin-bottom:16px;">ባለ 4 አኃዝ ፈጣን PIN ያስገቡ (ነባሪ፦ 1234)</p>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" style="max-width:200px;text-align:center;font-size:20px;letter-spacing:8px;margin-bottom:12px;">
+    <button class="btn btn-primary" style="min-width:200px;padding:11px;" onclick="unlockPin()">ክፈት</button>
+  </div>
+
+  <!-- LOGIN VIEW (STRICT LOGIN-ENFORCED ISOLATION) -->
   <div id="loginView" class="login-wrap">
     <div class="login-card">
-      <div class="brand-emblem">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <div class="seal-emblem">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M5 8h14"/><circle cx="12" cy="12" r="9" opacity="0.35"/></svg>
       </div>
-      <h1>የአመራር ማዕከል — Leadership OS</h1>
-      <p>የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ የአባላት ጉዳይ ክፍል — የዋና ጽ/ቤት እና የ6ቱ ንዑሳን ክፍላት ሕያው የአገልግሎት ሥርዓት</p>
+      <div class="login-title">ቤተ ኖላዊ — የአመራር ማዕከል</div>
+      <div class="login-sub">የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ • የአባላት ጉዳይ ክፍል (v7.0)</div>
+      <div class="login-verse">«መልካም እረኛ እኔ ነኝ፤ መልካም እረኛ ነፍሱን ስለ በጎቹ ያኖራል።» — ዮሐ. 10፥11</div>
+
       <form id="loginForm">
-        <div class="field"><label>ስልክ ቁጥር ወይም መለያ ID</label><input id="loginId" type="text" placeholder="09XXXXXXXX ወይም PER-0001" required autocomplete="username"></div>
-        <div class="field"><label>ሚስጥር ቁጥር (Passcode)</label><input id="loginPass" type="password" placeholder="••••••" required autocomplete="current-password"></div>
+        <div class="field">
+          <label>ስልክ ቁጥር ወይም መለያ ID</label>
+          <input id="loginId" type="text" placeholder="09XXXXXXXX ወይም PER-0001" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label>ሚስጥር ቁጥር (Passcode)</label>
+          <input id="loginPass" type="password" placeholder="••••••" required autocomplete="current-password">
+        </div>
         <button id="loginBtn" type="submit" class="btn btn-primary btn-block" style="padding:12px;">ወደ አገልግሎት ገጽ ግባ</button>
       </form>
+
+      <div id="apkEndpointBox" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+        <button type="button" class="btn btn-ghost btn-sm btn-block" onclick="configureApkApiUrl()">⚙️ የApps Script Web App ሊንክ አስተካክል</button>
+      </div>
     </div>
   </div>
 
-  <!-- MAIN APPLICATION SHELL -->
-  <div id="appView" class="app-layout hidden">
-    <aside id="sidebarNav" class="sidebar"></aside>
-
-    <div class="workspace">
-      <header class="topbar">
-        <div class="topbar-left">
-          <div class="mobile-logo">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          </div>
-          <div style="min-width:0;">
-            <div id="pageHeading" class="topbar-title">ዋና ዳሽቦርድ</div>
-            <div id="userSubtitle" class="topbar-sub">...</div>
-          </div>
+  <!-- AUTHENTICATED MOBILE APP SHELL -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-icon" onclick="openDrawer()" aria-label="ሜኑ">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div style="min-width:0;">
+          <div id="hdrTitle" class="topbar-title">ቤተ ኖላዊ</div>
+          <div id="hdrSub" class="topbar-sub">...</div>
         </div>
-        <div class="topbar-actions">
-          <button class="btn btn-primary btn-sm" onclick="openTaskModal()" title="አዲስ ተግባር">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span class="hide-sm">አዲስ ተግባር</span>
-          </button>
-          <button class="btn btn-gold btn-sm" onclick="openDownloadModal()" title="ቅጽ 2 / ቅጽ 8 አውርድ">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span class="hide-sm">አውርድ</span>
-          </button>
-          <button class="btn btn-icon notif-wrap" onclick="openNotifModal()" title="ማንቂያዎችና ቅብብሎሽ">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            <span id="notifBadge" class="notif-badge hidden">0</span>
-          </button>
-          <button class="btn btn-icon" onclick="openPassModal()" title="ሚስጥር ቁጥር ቀይር">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-          </button>
-          <button class="btn btn-icon" onclick="refreshAll()" title="አድስ">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-          </button>
-          <button class="btn btn-icon" onclick="toggleTheme()" title="ገጽታ ቀይር">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          </button>
-          <button class="btn btn-ghost btn-sm hide-sm" onclick="doLogout()">ውጣ</button>
-        </div>
-      </header>
+      </div>
+      <div class="topbar-actions">
+        <button id="syncBtn" class="btn btn-icon" onclick="syncNow()" title="አመሳስል / Offline Queue" style="position:relative;">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span id="offlineBadge" class="notif-dot hidden">0</span>
+        </button>
+        <button id="blurBtn" class="btn btn-icon" onclick="togglePrivacyBlur()" title="የዶርም ምስጢር መሸፈኛ (Privacy Blur)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button class="btn btn-icon" onclick="lockWithPin()" title="በPIN ቆልፍ">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </button>
+        <button class="btn btn-icon" onclick="openNotifSheet()" title="ማንቂያዎች" style="position:relative;">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notifBadge" class="notif-dot hidden">0</span>
+        </button>
+      </div>
+    </header>
 
-      <main id="mainContent" class="main-content"></main>
-    </div>
+    <main id="mainBody" class="main-body"></main>
 
-    <nav id="bottomNav" class="bottom-nav"></nav>
+    <button class="fab" onclick="openQuickActionSheet()" title="ፈጣን መጨመሪያ">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+
+    <nav id="bottomDock" class="bottom-dock"></nav>
   </div>
 
-  <!-- CREATE / EDIT TASK MODAL (Dual Mode: Add OR Inline Edit!) -->
-  <div id="taskModal" class="modal-bg">
-    <div class="modal-box">
+  <!-- HAMBURGER DRAWER -->
+  <div id="drawerBg" class="drawer-bg" onclick="if(event.target===this)closeDrawer()">
+    <div id="drawerPanel" class="drawer-panel"></div>
+  </div>
+
+  <!-- UNIVERSAL SLIDE-UP BOTTOM SHEET -->
+  <div id="sheetBg" class="sheet-bg" onclick="if(event.target===this)closeSheet()">
+    <div class="sheet-box">
+      <div class="sheet-handle"></div>
       <div class="card-hdr">
-        <div id="taskModalTitle" class="card-title">አዲስ ተግባር መመዝገቢያ</div>
-        <button class="btn btn-icon" onclick="closeModal('taskModal')">✕</button>
+        <div id="sheetTitle" class="card-title">...</div>
+        <button class="btn btn-icon" onclick="closeSheet()">✕</button>
       </div>
-      <form id="taskForm">
-        <input type="hidden" id="tmId">
-        <div class="field"><label>የተግባሩ ርዕስ (በአማርኛ)</label><input id="tmTitle" required placeholder="ለምሳሌ፦ የታኅሣሥ 18 የሕይወት ቀን ዝግጅት"></div>
-        <div class="field"><label>የተያያዘ ዋና ዕቅድ</label><select id="tmPlan"></select></div>
-        <div class="grid-2">
-          <div class="field"><label>ክፍል</label><select id="tmDept"></select></div>
-          <div class="field"><label>ሁኔታ (Status)</label>
-            <select id="tmStatus">
-              <option value="OPEN">የሚጀመር (OPEN)</option>
-              <option value="IN_PROGRESS">በሂደት ላይ (IN_PROGRESS)</option>
-              <option value="DONE">ተጠናቋል (DONE)</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid-2">
-          <div class="field"><label>ቅድሚያ (Priority)</label>
-            <select id="tmPriority">
-              <option value="P0">P0 — አስቸኳይ</option>
-              <option value="P1" selected>P1 — ቀዳሚ</option>
-              <option value="P2">P2 — መደበኛ</option>
-              <option value="P3">P3 — የሚቆይ</option>
-            </select>
-          </div>
-          <div class="field"><label>ቀነ-ገደብ</label><input id="tmDue" type="date" required></div>
-        </div>
-        <div class="grid-2">
-          <div class="field"><label>ግምታዊ ጊዜ (ደቂቃ)</label><input id="tmMin" type="number" value="45" min="5" max="480"></div>
-          <div class="field"><label>ኃላፊ / ተወካይ</label><select id="tmOwner"></select></div>
-        </div>
-        <div class="field" style="display:flex;align-items:center;gap:8px;">
-          <input id="tmFixed" type="checkbox" style="width:auto;">
-          <label for="tmFixed" style="margin:0;">ቋሚ ቀጠሮ ነው (Fixed)</label>
-        </div>
-        <div class="row-actions">
-          <button type="submit" class="btn btn-primary" style="flex:1;padding:11px;">💾 አስቀምጥ</button>
-          <button id="tmDeleteBtn" type="button" class="btn btn-danger hidden" onclick="deleteCurrentTask()">🗑️ አጥፋ</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- CREATE / EDIT MASTER PLAN MODAL (Dual Mode: Add OR Inline Edit!) -->
-  <div id="planModal" class="modal-bg">
-    <div class="modal-box">
-      <div class="card-hdr">
-        <div id="planModalTitle" class="card-title">አዲስ ዋና ዕቅድ መመዝገቢያ</div>
-        <button class="btn btn-icon" onclick="closeModal('planModal')">✕</button>
-      </div>
-      <form id="planForm">
-        <input type="hidden" id="pmId">
-        <div class="field"><label>የዕቅዱ ርዕስ (በአማርኛ)</label><input id="pmTitle" required placeholder="የዋና ዕቅዱ ርዕስ..."></div>
-        <div class="field"><label>የሚጠበቅ ውጤት (Expected Outcome)</label><textarea id="pmOutcome" required placeholder="ይህ ዕቅድ ሲሳካ የሚገኘው ተጨባጭ ውጤት..."></textarea></div>
-        <div class="grid-2">
-          <div class="field"><label>የሚመለከተው ክፍል</label><select id="pmDept"></select></div>
-          <div class="field"><label>ሁኔታ</label>
-            <select id="pmStatus">
-              <option value="APPROVED">የጸደቀ (APPROVED)</option>
-              <option value="IN_PROGRESS" selected>በሂደት ላይ (IN_PROGRESS)</option>
-              <option value="COMPLETED">ተጠናቋል (COMPLETED)</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid-2">
-          <div class="field"><label>የዕቅድ ጊዜ ገደብ</label>
-            <select id="pmHorizon">
-              <option value="ANNUAL" selected>ዓመታዊ (2019 ዓ.ም)</option>
-              <option value="QUARTERLY">የሩብ ዓመት</option>
-              <option value="MONTHLY">ወርሐዊ</option>
-              <option value="WEEKLY">ሳምንታዊ</option>
-            </select>
-          </div>
-          <div class="field"><label>መጠናቀቂያ ቀን</label><input id="pmDue" type="date" required></div>
-        </div>
-        <div class="row-actions">
-          <button type="submit" class="btn btn-primary" style="flex:1;padding:11px;">💾 ዕቅዱን አስቀምጥ</button>
-          <button id="pmDeleteBtn" type="button" class="btn btn-danger hidden" onclick="deleteCurrentPlan()">🗑️ አጥፋ</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- DOWNLOAD & EXPORT CENTER MODAL -->
-  <div id="downloadModal" class="modal-bg">
-    <div class="modal-box">
-      <div class="card-hdr">
-        <div class="card-title">📥 የማውረጃ ማዕከል (ቅጽ 2 & ቅጽ 8 — PDF • Word • Excel)</div>
-        <button class="btn btn-icon" onclick="closeModal('downloadModal')">✕</button>
-      </div>
-      <p class="item-meta" style="margin-bottom:14px;">ሁሉም ሰነዶች በንጹህ አማርኛ (UTF-8) ተዘጋጅተው ወዲያውኑ ወደ ኮምፒውተርዎ ወይም ስልክዎ ይወርዳሉ።</p>
-      <button class="dl-tile" onclick="exportPrintablePdfReport()">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div class="dl-tile-ico" style="background:var(--danger-soft);color:var(--danger);">📄</div>
-          <div><div class="item-title">ኦፊሴላዊ PDF / ማተሚያ ሪፖርት (ቅጽ 8)</div><div class="item-meta">የ6ቱ ንዑሳን አፈጻጸም፣ ዋና ዕቅዶች፣ ዝርዝር ተግባራትና ፊርማ</div></div>
-        </div>
-        <span class="pill pill-danger">PDF</span>
-      </button>
-      <button class="dl-tile" onclick="exportWordReport()">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div class="dl-tile-ico" style="background:var(--primary-soft);color:var(--primary);">📝</div>
-          <div><div class="item-title">የWord ሰነድ (.doc — የሚስተካከል)</div><div class="item-meta">በMicrosoft Word በቀጥታ የሚከፈት ኦፊሴላዊ ሪፖርት</div></div>
-        </div>
-        <span class="pill pill-info">.DOC</span>
-      </button>
-      <button class="dl-tile" onclick="exportCsv('plans')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div class="dl-tile-ico" style="background:var(--gold-soft);color:var(--gold);">📋</div>
-          <div><div class="item-title">ዋና ዕቅዶች (Excel / CSV — ቅጽ 2)</div><div class="item-meta">ሁሉም ዕቅዶች፣ ውጤቶችና ቀነ-ገደቦች</div></div>
-        </div>
-        <span class="pill pill-gold">Excel</span>
-      </button>
-      <button class="dl-tile" onclick="exportCsv('tasks','ALL')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div class="dl-tile-ico" style="background:var(--accent-soft);color:var(--accent);">✅</div>
-          <div><div class="item-title">የ6ቱ ክፍላት ዝርዝር ተግባራት (Excel / CSV)</div><div class="item-meta">ተግባር፣ ክፍል፣ ቅድሚያ፣ ቀነ-ገደብና ሁኔታ</div></div>
-        </div>
-        <span class="pill pill-ok">Excel</span>
-      </button>
-      <button class="dl-tile" onclick="exportCsv('depts')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div class="dl-tile-ico" style="background:var(--warn-soft);color:var(--warn);">🏛️</div>
-          <div><div class="item-title">የ6ቱ ክፍላት አፈጻጸም ሰንጠረዥ (Excel / CSV)</div><div class="item-meta">አፈጻጸም % እና የሪፖርት ሁኔታ</div></div>
-        </div>
-        <span class="pill pill-warn">Excel</span>
-      </button>
-      <button class="dl-tile" onclick="exportCsv('people')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div class="dl-tile-ico" style="background:var(--primary-soft);color:var(--primary);">👥</div>
-          <div><div class="item-title">የአመራሮች ማውጫ (Excel / CSV)</div><div class="item-meta">ስም፣ ስልክ፣ ክፍልና ኃላፊነት (ያለ ሚስጥር ቁጥር)</div></div>
-        </div>
-        <span class="pill pill-info">Excel</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- MOBILE MORE MENU MODAL -->
-  <div id="moreModal" class="modal-bg">
-    <div class="modal-box">
-      <div class="card-hdr"><div class="card-title">ተጨማሪ ገጾች</div><button class="btn btn-icon" onclick="closeModal('moreModal')">✕</button></div>
-      <div id="moreSheetBody"></div>
-    </div>
-  </div>
-
-  <!-- CALL OUTCOME MODAL -->
-  <div id="callModal" class="modal-bg">
-    <div class="modal-box">
-      <div class="card-hdr"><div class="card-title">የስልክ ጥሪ ውጤት መመዝገቢያ</div><button class="btn btn-icon" onclick="closeModal('callModal')">✕</button></div>
-      <form id="callForm">
-        <input type="hidden" id="cmPersonId"><input type="hidden" id="cmFollowupId">
-        <div id="cmPersonLabel" style="font-weight:700;margin-bottom:12px;"></div>
-        <div class="field"><label>የጥሪው ዓላማ</label><input id="cmPurpose" value="የአገልግሎት ክትትልና ማበረታቻ"></div>
-        <div class="field"><label>ውጤት / የተነጋገራችሁት</label><textarea id="cmOutcome" required placeholder="በአጭሩ ውጤቱን ይጻፉ..."></textarea></div>
-        <div class="grid-2">
-          <div class="field"><label>የፈጀው ደቂቃ</label><input id="cmDuration" type="number" value="5" min="1" max="120"></div>
-          <div class="field"><label>ቀጣይ የክትትል ቀን</label><input id="cmNextDate" type="date"></div>
-        </div>
-        <button type="submit" class="btn btn-ok btn-block">ውጤቱን መዝግብ</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- BUMP MODAL -->
-  <div id="bumpModal" class="modal-bg">
-    <div class="modal-box">
-      <div class="card-hdr"><div class="card-title">⚠️ የጊዜ መጨናነቅ ማስጠንቀቂያ</div><button class="btn btn-icon" onclick="closeModal('bumpModal')">✕</button></div>
-      <p id="bumpMsg" style="font-size:13.5px;margin-bottom:16px;"></p>
-      <div class="row-actions">
-        <button id="bumpApproveBtn" class="btn btn-warn">አዎ፣ ወደ ነገ አሸጋግር</button>
-        <button class="btn btn-ghost" onclick="closeModal('bumpModal')">ተወው፣ ሁለቱም ዛሬ ይቆዩ</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- NOTIFICATIONS & HANDOFF INBOX MODAL -->
-  <div id="notifModal" class="modal-bg">
-    <div class="modal-box">
-      <div class="card-hdr"><div class="card-title">🔔 ማንቂያዎችና ምስጢራዊ ቅብብሎሾች</div><button class="btn btn-icon" onclick="closeModal('notifModal')">✕</button></div>
-      <div id="notifListBody"></div>
-    </div>
-  </div>
-
-  <!-- CHANGE PASSCODE MODAL -->
-  <div id="passModal" class="modal-bg">
-    <div class="modal-box">
-      <div class="card-hdr"><div class="card-title">🔑 የራስዎን ሚስጥር ቁጥር መቀየሪያ</div><button class="btn btn-icon" onclick="closeModal('passModal')">✕</button></div>
-      <form id="passForm">
-        <div class="field"><label>የድሮው ሚስጥር ቁጥር</label><input id="pwOld" type="password" required></div>
-        <div class="field"><label>አዲስ ሚስጥር ቁጥር (ቢያንስ 6 ቁምፊ)</label><input id="pwNew" type="password" minlength="6" required></div>
-        <div class="field"><label>አዲሱን ሚስጥር ቁጥር ደግመው ያስገቡ</label><input id="pwConfirm" type="password" minlength="6" required></div>
-        <button type="submit" class="btn btn-primary btn-block">ሚስጥር ቁጥር አዘምን</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- EDIT MEETING MINUTES MODAL -->
-  <div id="meetingModal" class="modal-bg">
-    <div class="modal-box">
-      <div class="card-hdr"><div class="card-title">📝 የስብሰባ ቃለ ጉባኤ ማዘመኛ</div><button class="btn btn-icon" onclick="closeModal('meetingModal')">✕</button></div>
-      <form id="meetingEditForm">
-        <input type="hidden" id="emId">
-        <div id="emTitleLbl" style="font-weight:700;margin-bottom:10px;"></div>
-        <div class="field"><label>ሁኔታ</label>
-          <select id="emStatus"><option value="SCHEDULED">የታቀደ</option><option value="COMPLETED">ተጠናቀቀ</option><option value="CANCELLED">ተሰርዟል</option></select>
-        </div>
-        <div class="field"><label>ተሳታፊዎች</label><input id="emAttendees" placeholder="ዳግም፣ ምክትል፣ ዋና ጸሐፊ..."></div>
-        <div class="field"><label>አጀንዳ</label><textarea id="emAgenda"></textarea></div>
-        <div class="field"><label>ቃለ ጉባኤ (Minutes)</label><textarea id="emMinutes"></textarea></div>
-        <button type="submit" class="btn btn-ok btn-block">💾 ቃለ ጉባኤ አስቀምጥ</button>
-      </form>
+      <div id="sheetBody"></div>
     </div>
   </div>
 

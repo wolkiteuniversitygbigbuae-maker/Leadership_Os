@@ -18,7 +18,10 @@ const SCHEMA_DEF = {
   REPORTS: ['report_id', 'period_type', 'period_label', 'dept_id', 'submitted_by', 'accomplishments_am', 'challenges_am', 'next_plan_am', 'metrics_json', 'approval_status', 'reviewed_by', 'submitted_at'],
   NOTIFICATIONS: ['notif_id', 'notif_type', 'target_role', 'target_dept_id', 'target_person_id', 'severity', 'title_am', 'message_am', 'ref_id', 'is_read', 'ack_by_csv', 'created_by', 'created_at'],
   SETTINGS: ['key', 'value', 'description_am', 'updated_at'],
-  AUDIT_LOG: ['audit_id', 'timestamp', 'actor_id', 'actor_role', 'action', 'entity', 'entity_id', 'summary']
+  AUDIT_LOG: ['audit_id', 'timestamp', 'actor_id', 'actor_role', 'action', 'entity', 'entity_id', 'summary'],
+  CARE_MEMBERS: ['member_id', 'full_name', 'phone', 'batch', 'dept_study', 'dorm_block', 'source_dept', 'assigned_sub_dept', 'last_checked_at', 'status', 'notes', 'updated_at'],
+  BLOCKS_NOLAWI: ['block_id', 'label_am', 'campus_zone', 'gender_type', 'rep_name', 'rep_phone', 'nolawi_reported', 'last_report_date', 'notes', 'updated_at'],
+  CONFESSION_FATHERS: ['father_id', 'father_name', 'rep_names', 'total_children', 'families_count', 'confessed_count', 'communion_count', 'last_gubae_date', 'family_followup_ok', 'notes', 'updated_at']
 };
 
 /**
@@ -79,7 +82,7 @@ function setupLeadershipOS() {
 
   Db.invalidateAll();
   const msg = created.length
-    ? '15ቱ ሽቶች ተዘጋጅተዋል (አዲስ የተፈጠሩ፦ ' + created.length + ')። ቀጥሎ የሰብሳቢ አካውንት ይፍጠሩ።'
+    ? '18ቱ ሽቶች ተዘጋጅተዋል (አዲስ የተፈጠሩ፦ ' + created.length + ')። ቀጥሎ የሰብሳቢ አካውንት ይፍጠሩ።'
     : 'ሁሉም 15 ሽቶች ቀድመው ተዘጋጅተዋል፤ ምንም ዳታ አልተነካም።';
   try { ss.toast(msg, 'Leadership OS', 8); } catch (e) {}
   return { ok: true, created: created, message: msg };

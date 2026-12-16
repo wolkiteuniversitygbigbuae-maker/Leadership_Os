@@ -1,11 +1,11 @@
 /**
- * 00_Config.gs — Leadership OS (የአመራር ማዕከል)
- * ዋና ቅንብሮች፣ የ15ቱ ሽቶች ስም፣ የ6ቱ ክፍላት መዝገብ እና የሚና ድንበሮች።
- * ምንም ሚስጥራዊ ID ወይም ፓስወርድ እዚህ ውስጥ አይጻፍም!
+ * 00_Config.gs — Leadership OS — ቤተ ኖላዊ (v7.0)
+ * ዋና ቅንብሮች፣ የ18ቱ ሽቶች ስም፣ የ6ቱ ንዑሳን ክፍላት ትክክለኛ መዝገብ እና የሚና ድንበሮች።
+ * ምንም ሚስጥራዊ ID፣ Token ወይም ፓስወርድ እዚህ ውስጥ አይጻፍም!
  */
 
 const APP_CONFIG = {
-  APP_NAME: 'Leadership OS — የአመራር ማዕከል',
+  APP_NAME: 'ቤተ ኖላዊ — የአመራር ማዕከል',
   TIMEZONE: 'Africa/Addis_Ababa',
   CACHE_TTL_SEC: 300,      // 5 ደቂቃ የዳታ ካሽ
   SESSION_TTL_SEC: 21600,  // 6 ሰዓት የመግቢያ ሴሽን
@@ -26,7 +26,11 @@ const APP_CONFIG = {
     REPORTS: 'REPORTS',
     NOTIFICATIONS: 'NOTIFICATIONS',
     SETTINGS: 'SETTINGS',
-    AUDIT_LOG: 'AUDIT_LOG'
+    AUDIT_LOG: 'AUDIT_LOG',
+    // v7.0 Mobile Operational Tabs (Migration-Safe)
+    CARE_MEMBERS: 'CARE_MEMBERS',
+    BLOCKS_NOLAWI: 'BLOCKS_NOLAWI',
+    CONFESSION_FATHERS: 'CONFESSION_FATHERS'
   },
 
   ROLES: {
@@ -63,7 +67,7 @@ const APP_CONFIG = {
       dept_id: 'DEP-01',
       name_am: '1. የአባላት እንክብካቤና ክትትል ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'በ16 ዶርም ብሎኮች (8 ወንድ/8 ሴት)፣ ዲፓርትመንትና ጉብሬ አስተዳደራዊ ክትትል («ኖላዊ» አፕ)፣ ጉባኤ አዳምና አንስት ሎጂስቲክስ፣ በመንፈሰ ርኩስ የሚታመሙ የ7 ዕለታት ጸሎትና ዲያቆናት ኮሚቴ፣ ወደ ግቢ ጉባኤ የማይመጡ ፕሮጀክቶች (ከቤተሰብ መዋቅር እና ከአጽራረ ቤ/ክ የተለየ)',
+      mandate_scope: 'በሁሉም የዶርም ብሎኮች፣ ዲፓርትመንቶችና ጉብሬ አስተዳደራዊ እንክብካቤ («ኖላዊ» አፕ ትስስር)፣ ጉባኤ አዳም/አንስት ሎጂስቲክስ፣ በመንፈሰ ርኩስ ለሚታመሙ የ7 ዕለታት ዲያቆናት ጸሎት ኮሚቴ፣ ወደ ግቢ ጉባኤ የማይመጡ ፕሮጀክቶች (ከቤተሰብ መዋቅር እና ከአጽራረ ቤ/ክ የተለየ)',
       privacy_rule: 'ADMINISTRATIVE_ONLY',
       status: 'ACTIVE'
     },
@@ -71,7 +75,7 @@ const APP_CONFIG = {
       dept_id: 'DEP-02',
       name_am: '2. የምክክር አገልግሎት ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'ባለ 3 ደረጃ የምክክር ኬዝ አፈታት፣ ምክረ አበው (3 ዙር)፣ ጉባኤ አዳም ይዘትና እንግዶች፣ የ1ኛ ዓመት የአስኳላ ቲቶሪያል (5 ዙር)፣ ሳምንታዊ የሥነ ልቦናና መንፈሳዊ ጽሑፍና የቦት ፈጣን ምላሽ',
+      mandate_scope: '2 ዘርፎች (የቀለም ትምህርት ምክክር + የሃይማኖታዊና ምግባር ምክክር)፤ ባለ 3 ደረጃ ኬዝ አፈታት (የፍቅረኛ/ጾታ ኬዝ፣ የጓደኛ/ቤተሰብ ተጽዕኖ፣ ሱስ/ጭንቀት)፣ ምክረ አበው (3 ዙር)፣ ጉባኤ አዳም (4 ዙር)፣ የ1ኛ ዓመት ቲቶሪያል (5 ዙር) እና ሳምንታዊ ጽሑፍ/ቦት ምላሽ',
       privacy_rule: 'STRICT_PRIVATE_NO_CASE_DETAILS',
       status: 'ACTIVE'
     },
@@ -79,7 +83,7 @@ const APP_CONFIG = {
       dept_id: 'DEP-03',
       name_am: '3. የንስሐ አባት አገልግሎት ማስተባበሪያ ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'በንስሐ አባት ጥላ ሥር የተዋቀረው የቤተሰብ ኅብረት መዋቅር (14 ንስሐ አባቶች፣ 200+ ቤተሰቦች፣ 2,474 አባላት፣ 3 ተወካዮች/አባት፣ 1 አባት+1 እናት+7–8 ልጆች)፣ ወርሐዊ የንስሐ ጉባኤ፣ የሕይወት ቀን/ምሥጢረ ቁርባን (3 ዙር) እና የካህናት ስልጠና',
+      mandate_scope: '2 ዘርፎች (የንስሐ ትምህርታዊ መርሐ ግብር + የመምህራነ ንስሐ ምደባና ክትትል)፤ በ14 ንስሐ አባቶች ጥላ ሥር የተዋቀረው የቤተሰብ ኅብረት (200+ ቤተሰቦች / 2,474 አባላት)፣ ንስሐ የገቡና የቀረቡ ጠቅላላ ቁጥር፣ ወርሐዊ ጉባኤ፣ የሕይወት ቀን (3 ዙር) እና የካህናት ስልጠና',
       privacy_rule: 'CONFESSION_PRIVATE_UNDER_FATHERS',
       status: 'ACTIVE'
     },
@@ -87,7 +91,7 @@ const APP_CONFIG = {
       dept_id: 'DEP-04',
       name_am: '4. የአቅም ማጎልበቻና ስልጠና ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'ተተኪ ሥራ አመራር ስልጠና ደረጃ 1 (40) እና ደረጃ 2 (6)፣ የጠቅላላ አባላት ስልጠና (3+)፣ ወቅታዊ ውይይት (3)፣ የአመራሮች ስልጠና (5)፣ የተመራቂዎች ማብቂያ (5)፣ ቨርቹዋል ስልጠና፣ የብሎክ ተወካዮች ስልጠና እና ጉባኤ አንስት ይዘት/እንግዶች',
+      mandate_scope: 'ተተኪ ሥራ አመራር ስልጠና ደረጃ 1 (40) እና ደረጃ 2 (6)፣ የጠቅላላ አባላት ስልጠና (3+)፣ ወቅታዊ ውይይት (3)፣ የአመራሮች ስልጠና (5)፣ የ307 እጩ ምሩቃን (GC) ማብቂያ (5)፣ ቨርቹዋል ስልጠና፣ የብሎክ ተወካዮች ስልጠና እና ጉባኤ አንስት ይዘት/እንግዶች',
       privacy_rule: 'STANDARD',
       status: 'ACTIVE'
     },
@@ -95,7 +99,7 @@ const APP_CONFIG = {
       dept_id: 'DEP-05',
       name_am: '5. የመረጃ ማደራጃ ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'የአባላት ዲጂታል ፖርታል (2,476)፣ ቴሌግራም ቦት (@WKUGG_19_Bot — 1,016)፣ SMS ቅስቀሳ፣ የአባላት ዝርዝር (በባች/ዲፓርትመንት/ጾታ)፣ የቅበላ አዳዲስ አባላት መረጃ፣ ንጽጽራዊ መረጃ እና የተመራቂዎች መጽሔት (ያለ ፎቶ/ቪዲዮ እና ዐውደ ርዕይ)',
+      mandate_scope: 'የአባላት ዲጂታል ፖርታል (2,476)፣ ቴሌግራም ቦት (@WKUGG_19_Bot — 1,016)፣ SMS ቅስቀሳ፣ የአባላት ስታቲስቲክስ (በባች/ዲፓርትመንት/ጾታ)፣ የቅበላ አዳዲስ አባላት መረጃ እና የ307 ተመራቂዎች መጽሔት ዳታ (ፎቶ/ቪዲዮ እና ዐውደ ርዕይ አይካተትም)',
       privacy_rule: 'DATA_PROTECTED_NO_MEDIA',
       status: 'ACTIVE'
     },
@@ -103,63 +107,41 @@ const APP_CONFIG = {
       dept_id: 'DEP-06',
       name_am: '6. የዕቅበተ እምነት ንዑስ ክፍል',
       head_person_id: '',
-      mandate_scope: 'የአጽራረ ቤተ ክርስቲያን እንቅስቃሴ ክትትልና ምላሽ (6 ኬዝ ዓይነቶች፦ ፕሮቴስታንት፣ ሙስሊም፣ ኢቲዝም፣ ቅባት፣ ቤተሰብ/ጓደኛ፣ ፆታ)፤ 2 ውስጣዊ ክፍላት (የመምህራን ን/ን/ክ እና የመረጃ ን/ን/ክ)፣ የጥያቄ ሳጥን፣ Book Review እና Open Dialogue',
+      mandate_scope: 'የአጽራረ ቤተ ክርስቲያን እንቅስቃሴ ክትትልና ምላሽ በ4ቱ የዶግማ ግንባሮች ብቻ (ፕሮቴስታንት፣ እስልምና/ሙስሊም፣ ኢቲዝም/ፍልስፍና፣ ቅባት/መናፍቃን)፤ 2 ውስጣዊ ክፍላት (የመምህራን ን/ን/ክ እና የመረጃ ን/ን/ክ)፣ የጥያቄ ሳጥን፣ Book Review እና Open Dialogue (የፍቅረኛ/ጓደኛ ኬዝ በምክክር ነው)',
       privacy_rule: 'STRICT_PRIVATE_NO_CASE_DETAILS',
       status: 'ACTIVE'
     }
   ]
 };
 
-/**
- * ዋናውን Spreadsheet ከPropertiesService ወይም ከActive Spreadsheet ያገኛል።
- */
 function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
   const savedId = props.getProperty('SPREADSHEET_ID');
-  if (savedId) {
-    return SpreadsheetApp.openById(savedId);
-  }
+  if (savedId) return SpreadsheetApp.openById(savedId);
   const active = SpreadsheetApp.getActiveSpreadsheet();
-  if (!active) {
-    throw new Error('Spreadsheet አልተገናኘም። እባክዎ SPREADSHEET_ID በScript Properties ያስቀምጡ።');
-  }
+  if (!active) throw new Error('Spreadsheet አልተገናኘም። እባክዎ SPREADSHEET_ID በScript Properties ያስቀምጡ።');
   props.setProperty('SPREADSHEET_ID', active.getId());
   return active;
 }
 
-/**
- * የኢትዮጵያ ሰዓት ቀን (YYYY-MM-DD)
- */
 function todayStr_() {
   return Utilities.formatDate(new Date(), APP_CONFIG.TIMEZONE, 'yyyy-MM-dd');
 }
 
-/**
- * የነገ ቀን (YYYY-MM-DD)
- */
 function tomorrowStr_() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   return Utilities.formatDate(d, APP_CONFIG.TIMEZONE, 'yyyy-MM-dd');
 }
 
-/**
- * ወቅታዊ ISO Timestamp
- */
 function nowIso_() {
   return Utilities.formatDate(new Date(), APP_CONFIG.TIMEZONE, "yyyy-MM-dd'T'HH:mm:ss'+03:00'");
 }
 
-/**
- * የሳምንቱ መለያ (ለምሳሌ 2026-W51)
- */
 function currentWeekLabel_() {
   return Utilities.formatDate(new Date(), APP_CONFIG.TIMEZONE, "yyyy-'W'ww");
 }
 
-/**
- * በሁለት YYYY-MM-DD ቀኖች መካከል ያለ የቀን ልዩነት (b - a)
- */
 function daysDiff_(dateStrA, dateStrB) {
   if (!dateStrA || !dateStrB) return null;
   const a = new Date(String(dateStrA).slice(0, 10) + 'T00:00:00Z');
@@ -168,9 +150,6 @@ function daysDiff_(dateStrA, dateStrB) {
   return Math.round((b.getTime() - a.getTime()) / 86400000);
 }
 
-/**
- * የስልክ ቁጥርን ወደ ወጥ ቅርጽ መቀየር (ለንጽጽርና tel: ሊንክ)
- */
 function normalizePhone_(phone) {
   let s = String(phone || '').replace(/[^\d+]/g, '');
   if (s.startsWith('+251')) s = '0' + s.slice(4);
@@ -179,9 +158,6 @@ function normalizePhone_(phone) {
   return s;
 }
 
-/**
- * ከዛሬ ጀምሮ በoffset ቀናት ያለ ቀን (YYYY-MM-DD)
- */
 function addDaysStr_(baseDateStr, offsetDays) {
   const parts = String(baseDateStr || todayStr_()).slice(0, 10).split('-');
   const d = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
@@ -189,13 +165,10 @@ function addDaysStr_(baseDateStr, offsetDays) {
   return Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd');
 }
 
-/**
- * የሳምንቱ መጀመሪያ ሰኞ ቀን (YYYY-MM-DD)
- */
 function weekStartStr_(dateStr) {
   const parts = String(dateStr || todayStr_()).slice(0, 10).split('-');
   const d = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
-  const day = d.getUTCDay(); // 0=Sun..6=Sat
+  const day = d.getUTCDay();
   const diffToMon = day === 0 ? -6 : (1 - day);
   d.setUTCDate(d.getUTCDate() + diffToMon);
   return Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd');

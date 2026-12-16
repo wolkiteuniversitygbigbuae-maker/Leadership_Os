@@ -158,10 +158,10 @@ const MasterPlanSeed = {
         dept_id: 'DEP-01',
         horizon: 'ANNUAL',
         title_am: '1. እንክብካቤና ክትትል — 16 ዶርም ብሎኮች፣ «ኖላዊ» አፕ፣ ጉብሬ እና የ7 ዕለታት ጸሎት',
-        expected_outcome: 'በ8 ወንድና 8 ሴት ብሎኮች፣ ዲፓርትመንትና ጉብሬ በ«ኖላዊ» አፕ ንቁ ክትትል ይደረጋል፤ የ7 ዕለታት ዲያቆናት ጸሎት ኮሚቴ ይሠራል፤ የጉባኤ አዳም/አንስት የብሎክ ጥምረት ይጠናከራል።',
+        expected_outcome: 'በሁሉም የወንድና የሴት ዶርም ብሎኮች፣ ዲፓርትመንትና ጉብሬ በ«ኖላዊ» አፕ ንቁ ክትትል ይደረጋል፤ የ7 ዕለታት ዲያቆናት ጸሎት ኮሚቴ ይሠራል፤ የጉባኤ አዳም/አንስት የብሎክ ጥምረት ይጠናከራል።',
         start_offset: -45, due_offset: 120, est_minutes: 380,
         tasks: [
-          { title: '[20-3.1] የተጠናቀቀውን «ኖላዊ» አፕ ሥራ አስጀምሮ በ16ቱ ብሎኮች፣ ዲፓርትመንትና ጉብሬ ክትትልና ለምክክር ቅብብሎሽ ማካሄድ', prio: 'P0', due_offset: 5, min: 60, status: 'IN_PROGRESS', fixed: false },
+          { title: '[20-3.1] የተጠናቀቀውን «ኖላዊ» አፕ ሥራ አስጀምሮ በሁሉም ዶርም ብሎኮች፣ ዲፓርትመንትና ጉብሬ ክትትልና ለምክክር ቅብብሎሽ ማካሄድ', prio: 'P0', due_offset: 5, min: 60, status: 'IN_PROGRESS', fixed: false },
           { title: '[20-3.2] በመንፈሰ ርኩስ ለሚታመሙ አባላት የ7ቱም ዕለታት ቋሚ የዲያቆናትና አስተባባሪ ጸሎት ምደባ ማጠናቀቅ (2ኛ ሩብ)', prio: 'P0', due_offset: 6, min: 45, status: 'IN_PROGRESS', fixed: false },
           { title: '[80-5.3] ወደ ግቢ ጉባኤ ለማይመጡ ተማሪዎች ቢያንስ 2 ፕሮጀክቶች (የብሎክ ጥምረት፣ ጉባኤ አዳም/አንስት ሎጂስቲክስና 1ለ5 ቲም)', prio: 'P1', due_offset: 10, min: 50, status: 'IN_PROGRESS', fixed: false },
           { title: '[ፕሮጀክት] የጉባኤ አዳምና ጉባኤ አንስት የትንንሽ ዶርሞችና ብሎኮች ጥምረት፣ የእሑድ አብሮ ቅዳሴና የቅዳሜ ወክ/ስፖርት ማስተባበር', prio: 'P1', due_offset: 8, min: 45, status: 'OPEN', fixed: false },
@@ -179,7 +179,7 @@ const MasterPlanSeed = {
           { title: '[20-7.1] ለ1ኛ ዓመት ተማሪዎች 5 ዙር የአስኳላ ቲቶሪያል (የመጨረሻው ዙር በጋራ — ከዕቅድ በላይ 100%+)', prio: 'P1', due_offset: -5, min: 60, status: 'DONE', fixed: false },
           { title: '[20-2.2] ጉባኤ አዳም (4 ዙር) — ቀጣይ ጉባኤ 1 (የካቲት)፣ ጉባኤ 2 (ሚያዝያ)፣ ጉባኤ 3 (ግንቦት) ከውጭ አርአያ እንግዶች ጋር (በጀት 500 ብር)', prio: 'P0', due_offset: 4, min: 60, status: 'IN_PROGRESS', fixed: true },
           { title: '[80-2.5] ለአባላት አቅም ማሳደጊያ 3 ተልዕኮ ተኮር የምክረ አበው መርሐ ግብራትን ማዘጋጀት (ከ1ኛ ሩብ የተሸጋገረ — 100 ብር)', prio: 'P0', due_offset: 12, min: 45, status: 'OPEN', fixed: false },
-          { title: '[20-2.1] 50 የምክክር ኬዞችን በባለ 3 ደረጃ ሥርዓት መፍታት (4 በ1ኛ ሩብ ተፈተዋል) + ሳምንታዊ የሥነ ልቦና/መንፈሳዊ ጽሑፍና ቦት ምላሽ', prio: 'P1', due_offset: 7, min: 45, status: 'IN_PROGRESS', fixed: false },
+          { title: '[20-2.1] 50 የምክክር ኬዞችን በባለ 3 ደረጃ ሥርዓት መፍታት (የፍቅረኛ/ጾታ፣ የጓደኛ/ቤተሰብ ተጽዕኖ፣ ሱስ/ጭንቀት — 4 በ1ኛ ሩብ ተፈተዋል) + ሳምንታዊ ጽሑፍና ቦት ምላሽ', prio: 'P1', due_offset: 7, min: 45, status: 'IN_PROGRESS', fixed: false },
           { title: '[ጉባኤ አዳም] የ14 ቀን ራስን የመግዛት ልምምድ እና የወሩ አንድ መጽሐፍ ንባብ ክበብ በወንዶች ብሎኮች ማስጀመር', prio: 'P2', due_offset: 21, min: 40, status: 'OPEN', fixed: false }
         ]
       },
@@ -231,8 +231,8 @@ const MasterPlanSeed = {
       {
         dept_id: 'DEP-06',
         horizon: 'ANNUAL',
-        title_am: '6. ዕቅበተ እምነት — አጽራረ ቤ/ክ ክትትል፣ የመምህራንና የመረጃ ን/ን/ክፍላት (6 ኬዝ ዓይነቶች)',
-        expected_outcome: 'በግቢው ያሉ የአጽራረ ቤ/ክ እንቅስቃሴዎች በተጣራ መረጃ ተለይተው በ6ቱ ኬዝ ዓይነቶች (ፕሮቴስታንት፣ ሙስሊም፣ ኢቲዝም፣ ቅባት፣ ጓደኛ፣ ፆታ) 25+ ኬዞች በዕውቀትና በትሕትና ይፈታሉ።',
+        title_am: '6. ዕቅበተ እምነት — አጽራረ ቤ/ክ ክትትል፣ የመምህራንና የመረጃ ን/ን/ክፍላት (4ቱ የዶግማ ግንባሮች)',
+        expected_outcome: 'በግቢው ያሉ የአጽራረ ቤ/ክ እንቅስቃሴዎች በተጣራ መረጃ ተለይተው በ4ቱ የዶግማ ግንባሮች ብቻ (ፕሮቴስታንት፣ እስልምና/ሙስሊም፣ ኢቲዝም/ፍልስፍና፣ ቅባት/መናፍቃን) 25+ ኬዞች በዕውቀትና በትሕትና ይፈታሉ።',
         start_offset: -45, due_offset: 120, est_minutes: 360,
         tasks: [
           { title: '[20-4.1] (የመረጃ ን/ን/ክ) አመራርና ምስጢራዊ መረጃ አቀባይ መረብ፣ የአጽራረ ቤ/ክ እንቅስቃሴ ክትትልና የመረጃ ማጣራት ሥርዓት (80% በ1ኛ ሩብ)', prio: 'P0', due_offset: 4, min: 50, status: 'IN_PROGRESS', fixed: false },
@@ -291,6 +291,46 @@ const MasterPlanSeed = {
         tasksCreated++;
       });
     });
+
+
+    // 3. Initial Dynamic Blocks/Zones (if empty — unlimited, editable)
+    if (Db.getAll(APP_CONFIG.SHEETS.BLOCKS_NOLAWI, true).length === 0) {
+      const sampleBlocks = [
+        { label_am: 'ብሎክ 201–204 (ወንድ)', campus_zone: 'ዋና ግቢ', gender_type: 'ወንድ', rep_name: '', rep_phone: '', nolawi_reported: true },
+        { label_am: 'ብሎክ 205–208 (ወንድ)', campus_zone: 'ዋና ግቢ', gender_type: 'ወንድ', rep_name: '', rep_phone: '', nolawi_reported: false },
+        { label_am: 'ብሎክ 209–212 (ሴት)', campus_zone: 'ዋና ግቢ', gender_type: 'ሴት', rep_name: '', rep_phone: '', nolawi_reported: true },
+        { label_am: 'ብሎክ 213–216 (ሴት)', campus_zone: 'ዋና ግቢ', gender_type: 'ሴት', rep_name: '', rep_phone: '', nolawi_reported: false },
+        { label_am: 'ጉብሬ ካምፓስ (ሁሉም ብሎኮች)', campus_zone: 'ጉብሬ', gender_type: 'ቅይጥ', rep_name: '', rep_phone: '', nolawi_reported: false },
+        { label_am: 'ሬሜዲያል ዶርሞች', campus_zone: 'ዋና ግቢ', gender_type: 'ቅይጥ', rep_name: '', rep_phone: '', nolawi_reported: false }
+      ];
+      sampleBlocks.forEach(function(b) {
+        Db.append(APP_CONFIG.SHEETS.BLOCKS_NOLAWI, {
+          block_id: Db.nextId('BLK', APP_CONFIG.SHEETS.BLOCKS_NOLAWI, 'block_id', 3),
+          label_am: b.label_am, campus_zone: b.campus_zone, gender_type: b.gender_type,
+          rep_name: b.rep_name, rep_phone: b.rep_phone, nolawi_reported: b.nolawi_reported,
+          last_report_date: b.nolawi_reported ? today : '', notes: '', updated_at: nowIso_()
+        });
+      });
+    }
+
+    // 4. Initial 14 Confession Fathers (if empty — editable)
+    if (Db.getAll(APP_CONFIG.SHEETS.CONFESSION_FATHERS, true).length === 0) {
+      for (let i = 1; i <= 14; i++) {
+        Db.append(APP_CONFIG.SHEETS.CONFESSION_FATHERS, {
+          father_id: 'FTH-' + String(i).padStart(2, '0'),
+          father_name: 'የንስሐ አባት #' + i + ' (ስም ይስተካከል)',
+          rep_names: 'ሰብሳቢ / ምክትል / ጸሐፊ',
+          total_children: 175,
+          families_count: 15,
+          confessed_count: 0,
+          communion_count: 0,
+          last_gubae_date: '',
+          family_followup_ok: false,
+          notes: '',
+          updated_at: nowIso_()
+        });
+      }
+    }
 
     Audit.log(user || { person_id: actorId, system_role: 'CHAIR' }, 'MASTER_PLAN_SEED', 'PLANS', 'SEED_2019',
       plansCreated + ' ዕቅዶች እና ' + tasksCreated + ' ትክክለኛ የ2019 ዓ.ም ተግባራት ተጭነዋል');
