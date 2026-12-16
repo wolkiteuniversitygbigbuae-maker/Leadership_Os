@@ -1,15 +1,17 @@
 {
-  "name": "bete-nolawi-leadership-os",
-  "version": "7.0.0",
-  "description": "WKU Gibi Gubae \u2014 Bete Nolawi Leadership OS Android App",
+  "name": "bete-pawlos-leadership-os",
+  "version": "7.1.0",
+  "description": "WKU Gibi Gubae \u2014 Bete Pawlos Leadership OS Android App",
   "scripts": {
     "sync": "npx cap sync android"
   },
   "dependencies": {
-    "@capacitor/core": "^6.1.2"
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/splash-screen": "^6.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.1.2",
-    "@capacitor/android": "^6.1.2"
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/assets": "^3.0.5"
   }
 }

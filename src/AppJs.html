@@ -16,6 +16,13 @@
   };
 
   const IS_GAS_ENV = !!(window.google && google.script && google.script.run);
+  const BAKED_APK_API_URL = '__BETE_PAWLOS_API_URL__';
+  function getApkApiUrl() {
+    const saved = (localStorage.getItem('los_api_url') || '').trim();
+    if (saved) return saved;
+    if (BAKED_APK_API_URL && BAKED_APK_API_URL.indexOf('https://script.google.com/') === 0) return BAKED_APK_API_URL;
+    return '';
+  }
 
   /* ==================== SPIRITUAL VERSES & OFFICIAL DUTIES (፮፥፩–፮፥፱ + 4 ማስተካከያዎች) ==================== */
   const VERSES = [
@@ -117,7 +124,9 @@
     const t = localStorage.getItem('los_theme') || 'midnight';
     document.documentElement.setAttribute('data-theme', t);
     if (localStorage.getItem('los_wide') === '1') document.body.classList.add('wide-mode');
-    if (!IS_GAS_ENV) document.getElementById('apkEndpointBox').classList.remove('hidden');
+    if (!IS_GAS_ENV) {
+      document.getElementById('apkEndpointBox').classList.remove('hidden');
+    }
   })();
 
   function setTheme(name) {
@@ -150,13 +159,31 @@
     }
   }
 
-  function configureApkApiUrl() {
-    const cur = localStorage.getItem('los_api_url') || '';
-    const next = prompt('የGoogle Apps Script Web App URL (https://script.google.com/macros/s/.../exec) ያስገቡ፦', cur);
-    if (next !== null) {
-      localStorage.setItem('los_api_url', next.trim());
-      showToast('የሲስተሙ ሊንክ ተቀምጧል!');
+  function openApiUrlSheet() {
+    const cur = getApkApiUrl();
+    openSheet('⚙️ የሲስተሙ መገናኛ ሊንክ (Apps Script)', `<p class="item-meta" style="margin-bottom:10px;">ከGoogle Apps Script (<strong>Deploy → Manage deployments</strong>) ያገኙትን <code>.../exec</code> ሊንክ አንድ ጊዜ እዚህ ይለጥፉ። <em>(Execute as: Me • Who has access: Anyone መሆኑን ያረጋግጡ)</em></p>
+    <form onsubmit="saveApiUrlForm(event)">
+      <div class="field"><label>Web App URL</label><input id="apkUrlInp" type="url" required value="${esc(cur)}" placeholder="https://script.google.com/macros/s/.../exec"></div>
+      <div class="row-actions">
+        <button type="submit" class="btn btn-primary" style="flex:1;">💾 አስቀምጥና ፈትሽ</button>
+      </div>
+      <div id="pingStatus" class="item-meta" style="margin-top:10px;"></div>
+    </form>`);
+  }
+  function saveApiUrlForm(e) {
+    e.preventDefault();
+    const url = document.getElementById('apkUrlInp').value.trim();
+    if (!url.startsWith('https://script.google.com/')) {
+      showToast('ሊንኩ በ https://script.google.com/ መጀመር አለበት!', true);
+      return;
     }
+    localStorage.setItem('los_api_url', url);
+    const st = document.getElementById('pingStatus');
+    if (st) st.textContent = '🔌 ከቤተ ጳውሎስ ሰርቨር ጋር በመገናኘት ላይ...';
+    runApi('apiPing', [], res => {
+      showToast('✅ ተገናኝቷል፦ ' + (res.app || 'ቤተ ጳውሎስ') + ' v' + (res.version || '7.1'));
+      closeSheet();
+    });
   }
 
   function showToast(msg, isErr) {
@@ -261,11 +288,11 @@
       const runner = google.script.run.withSuccessHandler(handleResult).withFailureHandler(handleFail);
       runner[fnName].apply(runner, args);
     } else {
-      const apiUrl = localStorage.getItem('los_api_url') || '';
+      const apiUrl = getApkApiUrl();
       if (!apiUrl) {
         if (onDone) onDone();
-        showToast('እባክዎ መጀመሪያ «⚙️ የApps Script Web App ሊንክ» ያስገቡ።', true);
-        configureApkApiUrl();
+        showToast('እባክዎ መጀመሪያ የApps Script Web App ሊንክ አንድ ጊዜ ያስገቡ።', true);
+        openApiUrlSheet();
         return;
       }
       fetch(apiUrl, {
@@ -366,7 +393,7 @@
   function hydrateUi() {
     if (!STATE.data) return;
     const u = STATE.data.user;
-    document.getElementById('hdrTitle').textContent = u.system_role.startsWith('SUB_') ? deptNameById(u.dept_id).split(' ').slice(0,3).join(' ') : 'ቤተ ኖላዊ — የአመራር ማዕከል';
+    document.getElementById('hdrTitle').textContent = u.system_role.startsWith('SUB_') ? deptNameById(u.dept_id).split(' ').slice(0,3).join(' ') : 'ቤተ ጳውሎስ — የአመራር ማዕከል';
     document.getElementById('hdrSub').textContent = u.full_name + ' • ' + u.role_label_am;
     const unread = (STATE.data.notifications && STATE.data.notifications.unread_count) || 0;
     const nb = document.getElementById('notifBadge');
@@ -808,7 +835,7 @@
       html += `<div class="card" style="border-top:3px solid var(--primary);">
         <div class="card-hdr">
           <div class="card-title">🎯 የሰብሳቢ የአባላት እንክብካቤ መለያና ምደባ</div>
-          <button class="btn btn-primary btn-sm" onclick="openCareImportSheet()">📥 ከዋናው ሺት ለይና አስገባ</button>
+          <div class="row-actions"><button class="btn btn-primary btn-sm" onclick="syncCareFromMasterNow()">🔄 ከMaster Student አመሳስል</button><button class="btn btn-ghost btn-sm" onclick="openCareImportSheet()">📥 በእጅ</button></div>
         </div>
         <div class="item-meta" style="margin-bottom:10px;">ጠቅላላ የአባላት እንክብካቤ አባላት፦ <strong>${members.length}</strong> • ያልተመደቡ፦ <strong style="color:var(--amber);">${unassignedCount}</strong></div>
         <div class="pill-row">
@@ -929,6 +956,7 @@
           <button class="btn btn-ok" onclick="manageTriggers('install')">▶ 2 Triggers አብራ</button>
           <button class="btn btn-ghost" onclick="runBackup('drive')">☁️ Drive ባካፕ ያዝ</button>
           <button class="btn btn-ghost" onclick="runBackup('json')">⬇️ JSON ርክክብ (Handover)</button>
+          <button class="btn btn-primary" onclick="openIntegrationSheet()">🔗 Master Student / ቦት ትስስር</button>
           <button class="btn btn-ghost" onclick="runHealthAudit()">🩺 18 ሽቶችን ፈትሽ</button>
         </div>
         <div id="healthBox" style="margin-top:10px;"></div>
@@ -958,7 +986,7 @@
         <button class="btn btn-ghost btn-block" style="justify-content:flex-start;" onclick="toggleWideMode();closeDrawer()">🖥️ የስልክ / ሰፊ ገጽታ ቀይር</button>
         <button class="btn btn-ghost btn-block" style="justify-content:flex-start;" onclick="closeDrawer();openPassSheet()">🔑 ሚስጥር ቁጥር (Passcode) ቀይር</button>
         <button class="btn btn-ghost btn-block" style="justify-content:flex-start;" onclick="changeQuickPin()">🔒 ፈጣን 4-አኃዝ PIN ቀይር</button>
-        ${!IS_GAS_ENV ? `<button class="btn btn-ghost btn-block" style="justify-content:flex-start;" onclick="configureApkApiUrl()">⚙️ Apps Script URL ቀይር</button>` : ''}
+        ${!IS_GAS_ENV ? `<button class="btn btn-ghost btn-block" style="justify-content:flex-start;" onclick="closeDrawer();openApiUrlSheet()">⚙️ Apps Script URL ቀይር</button>` : ''}
         <button class="btn btn-danger btn-block" style="justify-content:flex-start;margin-top:8px;" onclick="closeDrawer();doLogout()">↪ ከሥርዓቱ ውጣ (Logout)</button>
       </div>`;
   }
@@ -1102,6 +1130,7 @@
       </div>
       <div class="field" style="display:flex;align-items:center;gap:8px;"><input id="bNol" type="checkbox" style="width:auto;" ${b&&(b.nolawi_reported===true||String(b.nolawi_reported).toUpperCase()==='TRUE')?'checked':''}><label for="bNol" style="margin:0;">በኖላዊ WKU የዚህ ሳምንት ሪፖርት ገብቷል ✓</label></div>
       <button type="submit" class="btn btn-primary btn-block">💾 አስቀምጥ</button>
+      ${b ? `<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="viewBlockStudents('${esc(b.label_am)}')">👥 የዚህን ብሎክ ተማሪዎች ከMaster Student አሳይ (ስልክ ጋር)</button>` : ''}
     </form>`);
   }
   function submitBlockForm(e, id) {
@@ -1133,6 +1162,7 @@
       <div class="field"><label>መጨረሻ የተሰጠ ወርሐዊ ጉባኤ ቀን</label><input id="fnGub" type="date" value="${f?esc(String(f.last_gubae_date||'').slice(0,10)):''}"></div>
       <div class="field" style="display:flex;align-items:center;gap:8px;"><input id="fnOk" type="checkbox" style="width:auto;" ${f&&(f.family_followup_ok===true||String(f.family_followup_ok).toUpperCase()==='TRUE')?'checked':''}><label for="fnOk" style="margin:0;">የቤተሰብ መዋቅር ሳምንታዊ 60 ደቂቃ ክትትል ጤናማ ነው ✓</label></div>
       <button type="submit" class="btn btn-primary btn-block">💾 አስቀምጥ</button>
+      ${f ? `<button type="button" class="btn btn-ok btn-block" style="margin-top:8px;" onclick="viewFatherChildren('${esc(f.father_name)}')">👥 የዚህን አባት ልጆች ከMaster Student አሳይ (ስልክ ጋር)</button>` : ''}
     </form>`);
   }
   function submitFatherForm(e, id) {
@@ -1359,12 +1389,12 @@
     else if (kind === 'members') { hdr = ['ID','ስም','ስልክ','ብሎክ','ንዑስ ክፍል','መጨረሻ የተጠየቀው']; rows = (d.care_members||[]).map(m=>[m.member_id,m.full_name,m.phone,m.dorm_block,deptNameById(m.assigned_sub_dept),m.last_checked_at]); }
     else { hdr = ['ID','ክፍል','ተግባር','ቅድሚያ','ቀነ-ገደብ','ሁኔታ']; rows = (d.tasks||[]).filter(t=>!deptF||deptF==='ALL'||t.dept_id===deptF).map(t=>[t.task_id,deptNameById(t.dept_id),t.title_am,t.priority,t.due_date,statusLabel(t.status)]); }
     const csv = '\uFEFF' + [hdr.map(csvCell).join(',')].concat(rows.map(r=>r.map(csvCell).join(','))).join('\r\n');
-    downloadBlob('Bete_Nolawi_' + kind + '_' + today + '.csv', csv, 'text/csv;charset=utf-8;');
+    downloadBlob('Bete_Pawlos_' + kind + '_' + today + '.csv', csv, 'text/csv;charset=utf-8;');
     closeSheet(); showToast('📊 Excel ፋይሉ ወርዷል!');
   }
   function buildReportHtml(forPrint) {
     const d = STATE.data, today = d.dashboard.today_date;
-    return `<!DOCTYPE html><html lang="am"><head><meta charset="UTF-8"><title>ቅጽ 8 — ቤተ ኖላዊ (${today})</title>
+    return `<!DOCTYPE html><html lang="am"><head><meta charset="UTF-8"><title>ቅጽ 8 — ቤተ ጳውሎስ (${today})</title>
       <style>body{font-family:'Nyala','Noto Sans Ethiopic',Arial,sans-serif;margin:24px;color:#111;font-size:13px;}h1{color:#162442;font-size:18px;text-align:center;margin:0 0 4px;}table{width:100%;border-collapse:collapse;margin:12px 0;}th{background:#162442;color:#fff;padding:7px;text-align:left;}td{border:1px solid #ccc;padding:6px;}@media print{.noprint{display:none;}}</style></head><body>
       ${forPrint?'<div class="noprint" style="margin-bottom:12px;"><button onclick="window.print()" style="padding:8px 16px;background:#162442;color:#fff;border:none;border-radius:8px;cursor:pointer;">🖨️ እንደ PDF አውርድ</button></div>':''}
       <h1>የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ — የአባላት ጉዳይ ክፍል (ቅጽ 8)</h1>
@@ -1375,6 +1405,73 @@
       <table><thead><tr><th>ክፍል</th><th>ተግባር</th><th>ቅድሚያ</th><th>ሁኔታ</th></tr></thead><tbody>${(d.tasks||[]).map(t=>`<tr><td>${esc(deptNameById(t.dept_id))}</td><td>${esc(t.title_am)}</td><td>${esc(t.priority)}</td><td>${esc(statusLabel(t.status))}</td></tr>`).join('')}</tbody></table>
     </body></html>`;
   }
-  function exportPrintablePdf() { closeSheet(); const w = window.open('', '_blank'); if (!w) { downloadBlob('Bete_Nolawi_Report.html', buildReportHtml(true), 'text/html'); return; } w.document.write(buildReportHtml(true)); w.document.close(); }
-  function exportWordDoc() { closeSheet(); downloadBlob('Bete_Nolawi_Report_' + STATE.data.dashboard.today_date + '.doc', '\uFEFF' + buildReportHtml(false), 'application/msword;charset=utf-8;'); showToast('📝 Word ሰነዱ ወርዷል!'); }
+  function exportPrintablePdf() { closeSheet(); const w = window.open('', '_blank'); if (!w) { downloadBlob('Bete_Pawlos_Report.html', buildReportHtml(true), 'text/html'); return; } w.document.write(buildReportHtml(true)); w.document.close(); }
+  function exportWordDoc() { closeSheet(); downloadBlob('Bete_Pawlos_Report_' + STATE.data.dashboard.today_date + '.doc', '\uFEFF' + buildReportHtml(false), 'application/msword;charset=utf-8;'); showToast('📝 Word ሰነዱ ወርዷል!'); }
+
+  /* ==================== v7.1 MASTER STUDENT LIVE SYNC & PHONE LISTS ==================== */
+  function openIntegrationSheet() {
+    openSheet('🔗 Master Student • ኖላዊ • ቴሌግራም ቦት ትስስር', '<p class="item-meta">ቅንብሮችን በመጫን ላይ...</p>');
+    runApi('apiGetIntegrationProps', [STATE.token], p => {
+      document.getElementById('sheetBody').innerHTML = `<p class="item-meta" style="margin-bottom:12px;">የዋናውን 2,476+ <strong>Master Student Google Sheet</strong> ሊንክ (URL) ወይም ID አንድ ጊዜ እዚህ ያስገቡ — ከዚያ የልጆቹ ስም፣ ስልክ፣ ብሎክና ንስሐ አባት በቀጥታ ይገናኛሉ።</p>
+      <form onsubmit="saveIntegrationForm(event)">
+        <div class="field"><label>Master Student Google Sheet URL ወይም ID</label><input id="intMsId" value="${esc(p.master_sheet_id)}" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
+        <div class="field"><label>የታቡ ስም (ባዶ ከተዉት ራሱ Master Student ፈልጎ ያገኛል)</label><input id="intMsTab" value="${esc(p.master_tab_name)}" placeholder="ለምሳሌ፦ Master Student"></div>
+        <div class="field"><label>የኖላዊ WKU አፕ API ሊንክ (አማራጭ)</label><input id="intNol" value="${esc(p.nolawi_api_url)}" placeholder="https://script.google.com/macros/s/.../exec"></div>
+        <div class="grid-2">
+          <div class="field"><label>@WKUGG_19_Bot Chat ID</label><input id="intChat" value="${esc(p.tg_default_chat_id)}" placeholder="-100..."></div>
+          <div class="field"><label>Bot Token ${p.tg_bot_configured?'(ተቀምጧል ✓)':'(አልተቀመጠም)'}</label><input id="intTok" type="password" placeholder="አዲስ ለመቀየር ብቻ ይጻፉ"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">💾 ትስስሩን አስቀምጥ</button>
+      </form>`;
+    });
+  }
+
+  function saveIntegrationForm(e) {
+    e.preventDefault();
+    runApi('apiSaveIntegrationProps', [STATE.token, {
+      master_sheet_id: document.getElementById('intMsId').value,
+      master_tab_name: document.getElementById('intMsTab').value,
+      nolawi_api_url: document.getElementById('intNol').value,
+      tg_default_chat_id: document.getElementById('intChat').value,
+      tg_bot_token: document.getElementById('intTok').value
+    }], res => { showToast(res.message); closeSheet(); });
+  }
+
+  function syncCareFromMasterNow() {
+    showToast('🔄 ከMaster Student በመለየት ላይ...');
+    runApi('apiSyncCareFromMaster', [STATE.token], res => {
+      showToast(res.message);
+      refreshAll();
+    });
+  }
+
+  function renderStudentPhoneList(title, students) {
+    openSheet(title + ' (' + students.length + ')', students.length ? students.map(s => {
+      const sms = encodeURIComponent('ሰላም ' + s.full_name + '፣ ከወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ የአባላት ጉዳይ ክፍል (ቤተ ጳውሎስ) ነን። ደህንነትህ/ሽ እንዴት ነው?');
+      return `<div class="item-row">
+        <div class="item-main">
+          <div class="item-title pii">${esc(s.full_name)} ${s.batch?`<span class="pill pill-info">${esc(s.batch)}</span>`:''}</div>
+          <div class="item-meta pii">${esc(s.phone || 'ስልክ የለም')} • ${esc(s.dorm_block || '—')} • ${esc(s.dept_study || '—')}${s.family_name?' • ቤተሰብ፦ '+esc(s.family_name):''}</div>
+        </div>
+        <div class="row-actions">
+          ${s.phone ? `<a class="btn btn-ok btn-sm" href="tel:${esc(s.phone)}">📞</a><a class="btn btn-ghost btn-sm" href="sms:${esc(s.phone)}?body=${sms}">💬</a>` : ''}
+        </div>
+      </div>`;
+    }).join('') : '<p class="item-meta">ከMaster Student ሺት የተገናኘ ተማሪ አልተገኘም። የንስሐ አባቱ ወይም የብሎኩ ስም በMaster Student ውስጥ ካለው ጋር መመሳሰሉን ያረጋግጡ።</p>');
+  }
+
+  function viewFatherChildren(fatherName) {
+    openSheet('✝️ የ' + fatherName + ' ልጆች', '<p class="item-meta">ከMaster Student ሺት በመጫን ላይ...</p>');
+    runApi('apiGetFatherChildren', [STATE.token, fatherName], res => {
+      renderStudentPhoneList('✝️ ' + res.father_name + ' ልጆች', res.students || []);
+    });
+  }
+
+  function viewBlockStudents(blockLabel) {
+    openSheet('🏢 ' + blockLabel, '<p class="item-meta">ከMaster Student ሺት በመጫን ላይ...</p>');
+    runApi('apiGetBlockStudents', [STATE.token, blockLabel], res => {
+      renderStudentPhoneList('🏢 ' + res.block_label, res.students || []);
+    });
+  }
+
 </script>

@@ -436,6 +436,54 @@ function apiSendTelegramBroadcast(token, payload) {
   });
 }
 
+
+/* ==================== v7.1 MASTER STUDENT BRIDGE & PING APIs ==================== */
+
+function apiPing() {
+  return safeRun_(function() {
+    return {
+      app: APP_CONFIG.APP_NAME,
+      version: '7.1',
+      time: nowIso_()
+    };
+  });
+}
+
+function apiGetIntegrationProps(token) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return MasterStudentBridge.getIntegrationProps(user);
+  });
+}
+
+function apiSaveIntegrationProps(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return MasterStudentBridge.saveIntegrationProps(user, payload);
+  });
+}
+
+function apiSyncCareFromMaster(token) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return MasterStudentBridge.syncCareFromMaster(user);
+  });
+}
+
+function apiGetFatherChildren(token, fatherName) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return MasterStudentBridge.getFatherChildren(user, fatherName);
+  });
+}
+
+function apiGetBlockStudents(token, blockLabel) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return MasterStudentBridge.getBlockStudents(user, blockLabel);
+  });
+}
+
 /* ==================== ANDROID APK / EXTERNAL REST BRIDGE (doPost) ==================== */
 
 /**
@@ -500,7 +548,13 @@ function doPost(e) {
       apiSyncNolawi: apiSyncNolawi,
       apiSaveConfessionFather: apiSaveConfessionFather,
       apiRequestPrayerSupport: apiRequestPrayerSupport,
-      apiSendTelegramBroadcast: apiSendTelegramBroadcast
+      apiSendTelegramBroadcast: apiSendTelegramBroadcast,
+      apiPing: apiPing,
+      apiGetIntegrationProps: apiGetIntegrationProps,
+      apiSaveIntegrationProps: apiSaveIntegrationProps,
+      apiSyncCareFromMaster: apiSyncCareFromMaster,
+      apiGetFatherChildren: apiGetFatherChildren,
+      apiGetBlockStudents: apiGetBlockStudents
     };
 
     if (!allowedFns[fnName]) {

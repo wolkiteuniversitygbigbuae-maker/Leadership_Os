@@ -1,11 +1,11 @@
 /**
- * 00_Config.gs — Leadership OS — ቤተ ኖላዊ (v7.0)
+ * 00_Config.gs — ቤተ ጳውሎስ — Leadership OS (v7.1)
  * ዋና ቅንብሮች፣ የ18ቱ ሽቶች ስም፣ የ6ቱ ንዑሳን ክፍላት ትክክለኛ መዝገብ እና የሚና ድንበሮች።
  * ምንም ሚስጥራዊ ID፣ Token ወይም ፓስወርድ እዚህ ውስጥ አይጻፍም!
  */
 
 const APP_CONFIG = {
-  APP_NAME: 'ቤተ ኖላዊ — የአመራር ማዕከል',
+  APP_NAME: 'ቤተ ጳውሎስ — የአመራር ማዕከል',
   TIMEZONE: 'Africa/Addis_Ababa',
   CACHE_TTL_SEC: 300,      // 5 ደቂቃ የዳታ ካሽ
   SESSION_TTL_SEC: 21600,  // 6 ሰዓት የመግቢያ ሴሽን

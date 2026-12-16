@@ -1,4 +1,4 @@
-name: Build Bete Nolawi Android APK
+name: Build Bete Pawlos Android APK
 
 on:
   push:
@@ -26,14 +26,31 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor & Generate Android Project
+      - name: Inject Apps Script Web App URL (if GitHub Secret GAS_WEB_APP_URL is set)
+        env:
+          GAS_URL: ${{ secrets.GAS_WEB_APP_URL }}
+        run: |
+          if [ -n "$GAS_URL" ]; then
+            node -e '
+              const fs = require("fs");
+              const p = "android-apk/www/index.html";
+              const html = fs.readFileSync(p, "utf8").replace("__BETE_PAWLOS_API_URL__", process.env.GAS_URL);
+              fs.writeFileSync(p, html, "utf8");
+              console.log("Injected GAS_WEB_APP_URL into APK successfully!");
+            '
+          else
+            echo "No GAS_WEB_APP_URL secret set; users can enter URL in-app."
+          fi
+
+      - name: Install Capacitor, Generate Brand Icon & Splash, Build Android Project
         working-directory: android-apk
         run: |
           npm install
           npx cap add android
+          npx capacitor-assets generate --android
           npx cap sync android
 
-      - name: Build Debug APK (Installable on Android)
+      - name: Build Installable Android APK
         working-directory: android-apk/android
         run: |
           chmod +x gradlew
@@ -41,10 +58,10 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp android-apk/android/app/build/outputs/apk/debug/app-debug.apk Bete-Nolawi-Leadership-OS-v7.apk
+          cp android-apk/android/app/build/outputs/apk/debug/app-debug.apk Bete-Pawlos-v7.1.apk
 
       - name: Upload Downloadable APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Bete-Nolawi-Leadership-OS-APK
-          path: Bete-Nolawi-Leadership-OS-v7.apk
+          name: Bete-Pawlos-Android-APK
+          path: Bete-Pawlos-v7.1.apk

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>ቤተ ኖላዊ — የአመራር ማዕከል</title>
+  <title>ቤተ ጳውሎስ — የአመራር ማዕከል</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700;800&display=swap" rel="stylesheet">
   <?!= include('Styles'); ?>
@@ -16,7 +16,7 @@
     <div class="seal-emblem">
       <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
     </div>
-    <h2 style="font-size:18px;font-weight:800;margin-bottom:6px;">ቤተ ኖላዊ ተቆልፏል</h2>
+    <h2 style="font-size:18px;font-weight:800;margin-bottom:6px;">ቤተ ጳውሎስ ተቆልፏል</h2>
     <p class="item-meta" style="margin-bottom:16px;">ባለ 4 አኃዝ ፈጣን PIN ያስገቡ (ነባሪ፦ 1234)</p>
     <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" style="max-width:200px;text-align:center;font-size:20px;letter-spacing:8px;margin-bottom:12px;">
     <button class="btn btn-primary" style="min-width:200px;padding:11px;" onclick="unlockPin()">ክፈት</button>
@@ -25,12 +25,26 @@
   <!-- LOGIN VIEW (STRICT LOGIN-ENFORCED ISOLATION) -->
   <div id="loginView" class="login-wrap">
     <div class="login-card">
-      <div class="seal-emblem">
-        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M5 8h14"/><circle cx="12" cy="12" r="9" opacity="0.35"/></svg>
+      <div class="seal-emblem" style="background:none;box-shadow:0 12px 28px -8px rgba(212,168,75,0.45);width:64px;height:64px;">
+        <svg viewBox="0 0 512 512" width="64" height="64" style="display:block;">
+  <defs><linearGradient id="bpG" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F6DC97"/><stop offset="50%" stop-color="#D4A84B"/><stop offset="100%" stop-color="#A67622"/></linearGradient></defs>
+  <circle cx="256" cy="256" r="228" fill="#0B1427" stroke="url(#bpG)" stroke-width="14"/>
+  <path d="M256 84 C336 84, 392 128, 392 200 L392 276 C392 348, 336 402, 256 428 C176 402, 120 348, 120 276 L120 200 C120 128, 176 84, 256 84 Z" fill="#101D38" stroke="url(#bpG)" stroke-width="10"/>
+  <path d="M168 336 Q212 314 256 334 Q300 314 344 336" fill="none" stroke="url(#bpG)" stroke-width="10" stroke-linecap="round"/>
+  <g fill="url(#bpG)">
+    <rect x="242" y="132" width="28" height="178" rx="6"/>
+    <rect x="172" y="196" width="168" height="28" rx="6"/>
+    <polygon points="256,108 274,132 256,152 238,132"/>
+    <polygon points="150,210 174,192 192,210 174,228"/>
+    <polygon points="362,210 338,192 320,210 338,228"/>
+    <rect x="232" y="186" width="48" height="48" rx="8" transform="rotate(45 256 210)" fill="#0B1427" stroke="url(#bpG)" stroke-width="10"/>
+    <polygon points="256,196 270,210 256,224 242,210"/>
+  </g>
+</svg>
       </div>
-      <div class="login-title">ቤተ ኖላዊ — የአመራር ማዕከል</div>
-      <div class="login-sub">የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ • የአባላት ጉዳይ ክፍል (v7.0)</div>
-      <div class="login-verse">«መልካም እረኛ እኔ ነኝ፤ መልካም እረኛ ነፍሱን ስለ በጎቹ ያኖራል።» — ዮሐ. 10፥11</div>
+      <div class="login-title">ቤተ ጳውሎስ — የአመራር ማዕከል</div>
+      <div class="login-sub">የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ • የአባላት ጉዳይ ክፍል (v7.1)</div>
+      <div class="login-verse">«ንቁ፥ በሃይማኖት ቁሙ፥ ጎልምሱ ጠንክሩ። በእናንተ ዘንድ ሁሉ በፍቅር ይሁን።» — 1ኛ ቆሮ. 16፥13–14</div>
 
       <form id="loginForm">
         <div class="field">
@@ -45,7 +59,7 @@
       </form>
 
       <div id="apkEndpointBox" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-        <button type="button" class="btn btn-ghost btn-sm btn-block" onclick="configureApkApiUrl()">⚙️ የApps Script Web App ሊንክ አስተካክል</button>
+        <button type="button" class="btn btn-ghost btn-sm btn-block" onclick="openApiUrlSheet()">⚙️ የApps Script Web App ሊንክ አስተካክል</button>
       </div>
     </div>
   </div>
@@ -58,7 +72,7 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
         <div style="min-width:0;">
-          <div id="hdrTitle" class="topbar-title">ቤተ ኖላዊ</div>
+          <div id="hdrTitle" class="topbar-title">ቤተ ጳውሎስ</div>
           <div id="hdrSub" class="topbar-sub">...</div>
         </div>
       </div>

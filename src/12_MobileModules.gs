@@ -1,5 +1,5 @@
 /**
- * 12_MobileModules.gs — v7.0 ቤተ ኖላዊ ሞባይል ሞጁሎች
+ * 12_MobileModules.gs — v7.1 ቤተ ጳውሎስ ሞባይል ሞጁሎች
  * 1. CareMembers — የአባላት እንክብካቤን ብቻ ለይቶ ማስገባትና ለ6ቱ ንዑሳን መመደብ (ሰብሳቢ ብቻ) + ዝምታ ራዳር
  * 2. BlocksNolawi — ያልተገደቡ የዶርም ብሎኮችና ካምፓስ ክልሎች + ኖላዊ WKU ሪፖርት ትስስር (DEP-01)
  * 3. ConfessionHub — 14 ንስሐ አባቶች፣ ንስሐ የገቡ/የቀረቡ ጠቅላላ ቁጥርና የቤተሰብ ክትትል (DEP-03)
@@ -308,5 +308,276 @@ const TelegramBridge = {
 
     Audit.log(user, 'TG_BROADCAST', 'NOTIFICATIONS', target, (sentLive ? 'LIVE_BOT | ' : 'IN_APP | ') + text.slice(0, 60));
     return { sent_live: sentLive, message: infoMsg };
+  }
+};
+
+
+/**
+ * 7. MasterStudentBridge — ከዋናው 2,476+ Master Student Google Sheet ጋር ቀጥታ ትስስር
+ * - የአባላት እንክብካቤን ብቻ ለይቶ ከስልክ ቁጥር ጋር ወደ CARE_MEMBERS ማስገባት (ሰብሳቢ ብቻ)
+ * - በየንስሐ አባቱ ሥር ያሉ ልጆችን ከስልክ ቁጥር ጋር ማሳየት (DEP-03)
+ * - በየዶርም ብሎኩ ያሉ ተማሪዎችን ከስልክ ቁጥር ጋር ማሳየት (DEP-01)
+ */
+const MasterStudentBridge = {
+  extractSheetId_: function(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    return m ? m[1] : s;
+  },
+
+  getIntegrationProps: function(user) {
+    if (user.system_role !== APP_CONFIG.ROLES.CHAIR) {
+      throw new Error('የውጭ ትስስር ቅንብሮችን ማየት የሚችለው ዋና ሰብሳቢው ብቻ ነው።');
+    }
+    const p = PropertiesService.getScriptProperties();
+    return {
+      master_sheet_id: p.getProperty('MASTER_STUDENT_SHEET_ID') || '',
+      master_tab_name: p.getProperty('MASTER_STUDENT_TAB_NAME') || '',
+      nolawi_api_url: p.getProperty('NOLAWI_API_URL') || '',
+      tg_default_chat_id: p.getProperty('TG_DEFAULT_CHAT_ID') || '',
+      tg_bot_configured: !!p.getProperty('TG_BOT_TOKEN')
+    };
+  },
+
+  saveIntegrationProps: function(user, payload) {
+    if (user.system_role !== APP_CONFIG.ROLES.CHAIR) {
+      throw new Error('የውጭ ትስስር ቅንብሮችን ማስቀመጥ የሚችለው ዋና ሰብሳቢው ብቻ ነው።');
+    }
+    const p = PropertiesService.getScriptProperties();
+    if (payload.master_sheet_id !== undefined) {
+      const id = this.extractSheetId_(payload.master_sheet_id);
+      if (id) p.setProperty('MASTER_STUDENT_SHEET_ID', id);
+      else p.deleteProperty('MASTER_STUDENT_SHEET_ID');
+    }
+    if (payload.master_tab_name !== undefined) {
+      const tab = String(payload.master_tab_name || '').trim();
+      if (tab) p.setProperty('MASTER_STUDENT_TAB_NAME', tab);
+      else p.deleteProperty('MASTER_STUDENT_TAB_NAME');
+    }
+    if (payload.nolawi_api_url !== undefined) {
+      const nu = String(payload.nolawi_api_url || '').trim();
+      if (nu) p.setProperty('NOLAWI_API_URL', nu);
+      else p.deleteProperty('NOLAWI_API_URL');
+    }
+    if (payload.tg_default_chat_id !== undefined) {
+      const cid = String(payload.tg_default_chat_id || '').trim();
+      if (cid) p.setProperty('TG_DEFAULT_CHAT_ID', cid);
+      else p.deleteProperty('TG_DEFAULT_CHAT_ID');
+    }
+    if (payload.tg_bot_token !== undefined && String(payload.tg_bot_token).trim()) {
+      p.setProperty('TG_BOT_TOKEN', String(payload.tg_bot_token).trim());
+    }
+    Audit.log(user, 'INTEGRATION_SAVE', 'SETTINGS', 'MASTER_STUDENT', 'የMaster Student / ኖላዊ / ቦት ትስስር ተዘምኗል');
+    return { ok: true, props: this.getIntegrationProps(user), message: 'የትስስር ቅንብሮች በስኬት ተቀምጠዋል!' };
+  },
+
+  readMasterRows_: function() {
+    const p = PropertiesService.getScriptProperties();
+    const sheetId = p.getProperty('MASTER_STUDENT_SHEET_ID');
+    if (!sheetId) {
+      throw new Error('Master Student Google Sheet ገና አልተገናኘም! በ«🔐 ሰብሳቢ → 🔗 Master Student ትስስር» ውስጥ የሺቱን ሊንክ ወይም ID አንድ ጊዜ ያስገቡ።');
+    }
+    let ss;
+    try {
+      ss = SpreadsheetApp.openById(sheetId);
+    } catch (e) {
+      throw new Error('Master Student ሺቱን መክፈት አልተቻለም (ID ወይም የማየት ፈቃድ ያረጋግጡ)፦ ' + e.message);
+    }
+    const wantedTab = String(p.getProperty('MASTER_STUDENT_TAB_NAME') || '').trim();
+    let sh = wantedTab ? ss.getSheetByName(wantedTab) : null;
+    if (!sh) {
+      const names = ['Master Student', 'Master_Student', 'MASTER_STUDENT', 'Master', 'Students', 'አባላት', 'Sheet1'];
+      for (let i = 0; i < names.length; i++) {
+        const cand = ss.getSheetByName(names[i]);
+        if (cand) { sh = cand; break; }
+      }
+    }
+    if (!sh) sh = ss.getSheets()[0];
+    const values = sh.getDataRange().getValues();
+    if (values.length < 2) return { sheet_name: sh.getName(), rows: [] };
+
+    const headers = values[0].map(function(h) { return String(h || '').trim().toLowerCase(); });
+    function findCol(keywords) {
+      for (let k = 0; k < keywords.length; k++) {
+        const kw = keywords[k].toLowerCase();
+        for (let c = 0; c < headers.length; c++) {
+          if (headers[c] === kw) return c;
+        }
+      }
+      for (let k = 0; k < keywords.length; k++) {
+        const kw = keywords[k].toLowerCase();
+        for (let c = 0; c < headers.length; c++) {
+          if (headers[c].indexOf(kw) !== -1) return c;
+        }
+      }
+      return -1;
+    }
+
+    const col = {
+      name: findCol(['ሙሉ ስም', 'ስም', 'full_name', 'student_name', 'full name', 'name']),
+      phone: findCol(['ስልክ ቁጥር', 'ስልክ', 'phone', 'mobile', 'tel', 'phone_number', 'contact']),
+      batch: findCol(['ባች', 'ዓመት', 'batch', 'year', 'academic_year']),
+      deptStudy: findCol(['ዲፓርትመንት', 'ትምህርት ክፍል', 'dept_study', 'department', 'field', 'stream']),
+      block: findCol(['ብሎክ', 'ዶርም', 'dorm_block', 'block', 'dorm', 'campus', 'residence']),
+      serviceDept: findCol(['የአገልግሎት ክፍል', 'አገልግሎት ክፍል', 'ክፍል', 'service_dept', 'service', 'committee', 'unit']),
+      father: findCol(['የንስሐ አባት', 'ንስሐ አባት', 'confession_father', 'spiritual_father', 'father', 'neseha']),
+      family: findCol(['የቤተሰብ ስም', 'ቤተሰብ', 'family', 'beteseb', 'group'])
+    };
+
+    const rows = [];
+    for (let i = 1; i < values.length; i++) {
+      const r = values[i];
+      const name = col.name >= 0 ? String(r[col.name] || '').trim() : '';
+      if (!name) continue;
+      rows.push({
+        full_name: name,
+        phone: col.phone >= 0 ? normalizePhone_(r[col.phone]) : '',
+        batch: col.batch >= 0 ? String(r[col.batch] || '').trim() : '',
+        dept_study: col.deptStudy >= 0 ? String(r[col.deptStudy] || '').trim() : '',
+        dorm_block: col.block >= 0 ? String(r[col.block] || '').trim() : '',
+        source_dept: col.serviceDept >= 0 ? String(r[col.serviceDept] || '').trim() : '',
+        confession_father: col.father >= 0 ? String(r[col.father] || '').trim() : '',
+        family_name: col.family >= 0 ? String(r[col.family] || '').trim() : ''
+      });
+    }
+    return { sheet_name: sh.getName(), rows: rows, detected_cols: col };
+  },
+
+  /**
+   * ከMaster Student ሺት «የአባላት እንክብካቤ» የሆኑትን ብቻ ለይቶ ከስልክ ቁጥራቸው ጋር ያመሳስላል (ሰብሳቢ ብቻ)
+   */
+  syncCareFromMaster: function(user) {
+    if (user.system_role !== APP_CONFIG.ROLES.CHAIR) {
+      throw new Error('ከMaster Student የአባላት እንክብካቤን ማመሳሰል የሚችለው ዋና ሰብሳቢው ብቻ ነው።');
+    }
+    const res = this.readMasterRows_();
+    const existing = Db.getAll(APP_CONFIG.SHEETS.CARE_MEMBERS, true);
+    const byPhone = {};
+    const byName = {};
+    existing.forEach(function(m) {
+      const ph = normalizePhone_(m.phone);
+      if (ph) byPhone[ph] = m;
+      byName[String(m.full_name || '').trim().toLowerCase()] = m;
+    });
+
+    let added = 0;
+    let updatedPhones = 0;
+    let skippedOther = 0;
+
+    res.rows.forEach(function(r) {
+      const sd = String(r.source_dept || '').trim();
+      const isCare = sd.indexOf('እንክብካቤ') !== -1 ||
+                     sd.indexOf('አባላት ጉዳይ') !== -1 ||
+                     sd.indexOf('ምክክር') !== -1 ||
+                     sd.indexOf('ንስሐ') !== -1 ||
+                     sd.indexOf('ዕቅበተ') !== -1 ||
+                     sd.toUpperCase().indexOf('CARE') !== -1;
+      if (!isCare) {
+        skippedOther++;
+        return;
+      }
+
+      const found = (r.phone && byPhone[r.phone]) || byName[r.full_name.toLowerCase()];
+      if (found) {
+        // Fill missing phone or dorm_block without overwriting sub-dept assignment
+        const patch = {};
+        if (!found.phone && r.phone) patch.phone = r.phone;
+        if (!found.dorm_block && r.dorm_block) patch.dorm_block = r.dorm_block;
+        if (!found.batch && r.batch) patch.batch = r.batch;
+        if (Object.keys(patch).length > 0) {
+          patch.updated_at = nowIso_();
+          Db.updateById(APP_CONFIG.SHEETS.CARE_MEMBERS, 'member_id', found.member_id, patch);
+          updatedPhones++;
+        }
+        return;
+      }
+
+      const created = Db.append(APP_CONFIG.SHEETS.CARE_MEMBERS, {
+        member_id: Db.nextId('MEM', APP_CONFIG.SHEETS.CARE_MEMBERS, 'member_id', 4),
+        full_name: r.full_name,
+        phone: r.phone,
+        batch: r.batch,
+        dept_study: r.dept_study,
+        dorm_block: r.dorm_block,
+        source_dept: sd || 'የአባላት እንክብካቤ',
+        assigned_sub_dept: 'UNASSIGNED',
+        last_checked_at: '',
+        status: 'ACTIVE',
+        notes: r.confession_father ? ('ንስሐ አባት፦ ' + r.confession_father) : '',
+        updated_at: nowIso_()
+      });
+      if (r.phone) byPhone[r.phone] = created;
+      byName[r.full_name.toLowerCase()] = created;
+      added++;
+    });
+
+    Audit.log(user, 'MASTER_SYNC_CARE', 'CARE_MEMBERS', res.sheet_name,
+      added + ' አዲስ ገብተዋል፣ ' + updatedPhones + ' ስልክ/መረጃ ዘምኗል፣ ' + skippedOther + ' የሌላ ክፍል ቀርተዋል');
+
+    return {
+      sheet_name: res.sheet_name,
+      total_scanned: res.rows.length,
+      added: added,
+      updated_phones: updatedPhones,
+      skipped_other: skippedOther,
+      message: 'ከ«' + res.sheet_name + '» (' + res.rows.length + ' ረድፎች) ' + added + ' አዲስ የአባላት እንክብካቤ አባላት ገብተዋል፤ ' + updatedPhones + ' ስልኮች ዘምነዋል (' + skippedOther + ' የሌላ ክፍል ተለይተው ቀርተዋል)።'
+    };
+  },
+
+  /**
+   * ለንስሐ አባት ክፍል (DEP-03) — በአንድ ንስሐ አባት ሥር ያሉ ልጆችን ከስልክ ቁጥራቸው ጋር ያመጣል
+   */
+  getFatherChildren: function(user, fatherName) {
+    if (!Auth.isMainExec(user) && user.dept_id !== 'DEP-03') {
+      throw new Error('የንስሐ ልጆችን ዝርዝር ማየት የሚችሉት ዋና አመራር እና የንስሐ አባት ክፍል ብቻ ናቸው።');
+    }
+    const query = String(fatherName || '').replace(/\(.*?\)/g, '').trim().toLowerCase();
+    if (!query) throw new Error('የንስሐ አባት ስም ያስፈልጋል።');
+    const res = this.readMasterRows_();
+    const tokens = query.split(/\s+/).filter(function(x) { return x.length >= 2 && x !== 'ቀሲስ' && x !== 'መጋቤ' && x !== 'አባ'; });
+    const matches = res.rows.filter(function(r) {
+      const f = String(r.confession_father || '').toLowerCase();
+      if (!f) return false;
+      if (f.indexOf(query) !== -1) return true;
+      return tokens.length > 0 && tokens.every(function(tok) { return f.indexOf(tok) !== -1; });
+    });
+    return {
+      father_name: fatherName,
+      total: matches.length,
+      students: matches.slice(0, 250)
+    };
+  },
+
+  /**
+   * ለእንክብካቤ ክፍል (DEP-01) — በአንድ ዶርም ብሎክ/ክልል ያሉ ተማሪዎችን ከስልክ ቁጥራቸው ጋር ያመጣል
+   */
+  getBlockStudents: function(user, blockLabel) {
+    if (!Auth.isMainExec(user) && user.dept_id !== 'DEP-01') {
+      throw new Error('የብሎክ ተማሪዎችን ማየት የሚችሉት ዋና አመራር እና የእንክብካቤ ክፍል ብቻ ናቸው።');
+    }
+    const raw = String(blockLabel || '').trim();
+    const nums = raw.match(/\d+/g) || [];
+    const res = this.readMasterRows_();
+    const matches = res.rows.filter(function(r) {
+      const b = String(r.dorm_block || '').trim();
+      if (!b) return false;
+      if (b.toLowerCase().indexOf(raw.toLowerCase()) !== -1) return true;
+      if (raw.indexOf('ጉብሬ') !== -1 && b.indexOf('ጉብሬ') !== -1) return true;
+      if (raw.indexOf('ሬሜዲያል') !== -1 && (b.indexOf('ሬሜዲያል') !== -1 || b.toLowerCase().indexOf('remedial') !== -1)) return true;
+      if (nums.length === 2) {
+        const bNum = parseInt((b.match(/\d+/) || ['0'])[0], 10);
+        const lo = parseInt(nums[0], 10), hi = parseInt(nums[1], 10);
+        if (bNum >= Math.min(lo, hi) && bNum <= Math.max(lo, hi)) return true;
+      } else if (nums.length === 1) {
+        if (b.indexOf(nums[0]) !== -1) return true;
+      }
+      return false;
+    });
+    return {
+      block_label: blockLabel,
+      total: matches.length,
+      students: matches.slice(0, 250)
+    };
   }
 };
