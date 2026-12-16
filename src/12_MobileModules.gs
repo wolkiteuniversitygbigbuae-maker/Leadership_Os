@@ -1,5 +1,5 @@
 /**
- * 12_MobileModules.gs — v7.1 ቤተ ጳውሎስ ሞባይል ሞጁሎች
+ * 12_MobileModules.gs — v7.2 ቤተ ጳውሎስ ሞባይል ሞጁሎች
  * 1. CareMembers — የአባላት እንክብካቤን ብቻ ለይቶ ማስገባትና ለ6ቱ ንዑሳን መመደብ (ሰብሳቢ ብቻ) + ዝምታ ራዳር
  * 2. BlocksNolawi — ያልተገደቡ የዶርም ብሎኮችና ካምፓስ ክልሎች + ኖላዊ WKU ሪፖርት ትስስር (DEP-01)
  * 3. ConfessionHub — 14 ንስሐ አባቶች፣ ንስሐ የገቡ/የቀረቡ ጠቅላላ ቁጥርና የቤተሰብ ክትትል (DEP-03)
@@ -334,6 +334,7 @@ const MasterStudentBridge = {
     return {
       master_sheet_id: p.getProperty('MASTER_STUDENT_SHEET_ID') || '',
       master_tab_name: p.getProperty('MASTER_STUDENT_TAB_NAME') || '',
+      master_care_keyword: p.getProperty('MASTER_CARE_KEYWORD') || '',
       nolawi_api_url: p.getProperty('NOLAWI_API_URL') || '',
       tg_default_chat_id: p.getProperty('TG_DEFAULT_CHAT_ID') || '',
       tg_bot_configured: !!p.getProperty('TG_BOT_TOKEN')
@@ -354,6 +355,11 @@ const MasterStudentBridge = {
       const tab = String(payload.master_tab_name || '').trim();
       if (tab) p.setProperty('MASTER_STUDENT_TAB_NAME', tab);
       else p.deleteProperty('MASTER_STUDENT_TAB_NAME');
+    }
+    if (payload.master_care_keyword !== undefined) {
+      const kw = String(payload.master_care_keyword || '').trim();
+      if (kw) p.setProperty('MASTER_CARE_KEYWORD', kw);
+      else p.deleteProperty('MASTER_CARE_KEYWORD');
     }
     if (payload.nolawi_api_url !== undefined) {
       const nu = String(payload.nolawi_api_url || '').trim();
@@ -376,7 +382,7 @@ const MasterStudentBridge = {
     const p = PropertiesService.getScriptProperties();
     const sheetId = p.getProperty('MASTER_STUDENT_SHEET_ID');
     if (!sheetId) {
-      throw new Error('Master Student Google Sheet ገና አልተገናኘም! በ«🔐 ሰብሳቢ → 🔗 Master Student ትስስር» ውስጥ የሺቱን ሊንክ ወይም ID አንድ ጊዜ ያስገቡ።');
+      throw new Error('MASTER_NOT_LINKED: Master Student Google Sheet ገና አልተገናኘም፤ ሊንኩን አንድ ጊዜ ያስገቡ።');
     }
     let ss;
     try {
@@ -467,12 +473,7 @@ const MasterStudentBridge = {
 
     res.rows.forEach(function(r) {
       const sd = String(r.source_dept || '').trim();
-      const isCare = sd.indexOf('እንክብካቤ') !== -1 ||
-                     sd.indexOf('አባላት ጉዳይ') !== -1 ||
-                     sd.indexOf('ምክክር') !== -1 ||
-                     sd.indexOf('ንስሐ') !== -1 ||
-                     sd.indexOf('ዕቅበተ') !== -1 ||
-                     sd.toUpperCase().indexOf('CARE') !== -1;
+      const isCare = MasterStudentBridge.isCareDept_(sd);
       if (!isCare) {
         skippedOther++;
         return;
@@ -578,6 +579,51 @@ const MasterStudentBridge = {
       block_label: blockLabel,
       total: matches.length,
       students: matches.slice(0, 250)
+    };
+  },
+
+  isCareDept_: function(rawDept) {
+    const sd = String(rawDept || '').trim();
+    if (!sd) return false;
+    const customKw = String(PropertiesService.getScriptProperties().getProperty('MASTER_CARE_KEYWORD') || '').trim();
+    if (customKw) {
+      const parts = customKw.split(/[,\/፣]+/).map(function(x) { return x.trim().toLowerCase(); }).filter(Boolean);
+      const low = sd.toLowerCase();
+      if (parts.some(function(p) { return low.indexOf(p) !== -1; })) return true;
+    }
+    // Exclude non-care departments explicitly
+    if (sd.indexOf('ዕቅድ ክትትል') !== -1) return false;
+    const low = sd.toLowerCase();
+    return sd.indexOf('አባላት') !== -1 ||
+           sd.indexOf('እንክብካቤ') !== -1 ||
+           sd.indexOf('ምክክር') !== -1 ||
+           sd.indexOf('ንስሐ') !== -1 ||
+           sd.indexOf('ዕቅበተ') !== -1 ||
+           sd.indexOf('አቅም ማጎልበቻ') !== -1 ||
+           low.indexOf('care') !== -1 ||
+           low.indexOf('member') !== -1;
+  },
+
+  testConnection: function(user) {
+    if (user.system_role !== APP_CONFIG.ROLES.CHAIR) {
+      throw new Error('ፈቃድ ለዋና ሰብሳቢ ብቻ ነው።');
+    }
+    const res = this.readMasterRows_();
+    let careCount = 0;
+    const deptCounts = {};
+    res.rows.forEach(function(r) {
+      const sd = r.source_dept || '(ባዶ)';
+      deptCounts[sd] = (deptCounts[sd] || 0) + 1;
+      if (MasterStudentBridge.isCareDept_(r.source_dept)) careCount++;
+    });
+    const topDepts = Object.keys(deptCounts).sort(function(a, b) { return deptCounts[b] - deptCounts[a]; }).slice(0, 8)
+      .map(function(k) { return k + ' (' + deptCounts[k] + ')'; });
+    return {
+      sheet_name: res.sheet_name,
+      total_rows: res.rows.length,
+      care_matched: careCount,
+      top_depts: topDepts,
+      detected_cols: res.detected_cols
     };
   }
 };

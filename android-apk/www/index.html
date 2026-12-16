@@ -405,10 +405,29 @@
   .pin-overlay.open { display: flex; }
 
   .toast {
-    position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 100;
-    background: #162442; color: #FFF; padding: 10px 18px; border-radius: 14px;
-    font-size: 12.5px; font-weight: 700; display: none; max-width: 92vw;
+    position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 100;
+    background: #162442; color: #FFF; padding: 11px 16px; border-radius: 14px;
+    font-size: 12.5px; font-weight: 700; line-height: 1.45;
+    display: none; width: calc(100% - 28px); max-width: 500px;
     border: 1px solid var(--primary); box-shadow: var(--shadow-lg);
+    cursor: pointer; text-align: left;
+  }
+  .time-slot {
+    display: flex; align-items: flex-start; gap: 11px; padding: 11px 12px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-left: 3.5px solid var(--primary); border-radius: 14px; margin-bottom: 8px;
+  }
+  .time-slot.fixed { border-left-color: var(--info); }
+  .time-slot.done { border-left-color: var(--emerald); opacity: 0.7; }
+  .time-col { min-width: 72px; font-size: 11.5px; font-weight: 800; color: var(--primary); line-height: 1.3; }
+  .roster-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+    padding: 10px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 13px; margin-bottom: 8px;
+  }
+  .dept-health-card {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 12px; cursor: pointer;
   }
   .pre-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 12px; white-space: pre-wrap; color: var(--text-soft); margin-bottom: 10px; }
   .notif-dot { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; border-radius: 99px; background: var(--danger); color: #FFF; font-size: 9.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
@@ -417,7 +436,7 @@
 
 </head>
 <body>
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" onclick="this.style.display='none'"></div>
 
   <!-- QUICK 4-DIGIT PIN LOCK OVERLAY -->
   <div id="pinOverlay" class="pin-overlay">
@@ -451,7 +470,7 @@
 </svg>
       </div>
       <div class="login-title">ቤተ ጳውሎስ — የአመራር ማዕከል</div>
-      <div class="login-sub">የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ • የአባላት ጉዳይ ክፍል (v7.1)</div>
+      <div class="login-sub">የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ • የአባላት ጉዳይ ክፍል (v7.2)</div>
       <div class="login-verse">«ንቁ፥ በሃይማኖት ቁሙ፥ ጎልምሱ ጠንክሩ። በእናንተ ዘንድ ሁሉ በፍቅር ይሁን።» — 1ኛ ቆሮ. 16፥13–14</div>
 
       <form id="loginForm">
@@ -533,12 +552,14 @@
     token: localStorage.getItem('los_token') || '',
     tab: 'home',
     data: null,
-    planSub: 'tree',       // tree | action | smart | daily
-    actionHorizon: 'daily',// daily | weekly | monthly
+    planSub: 'daily',        // daily | weekly | smart | tree
+    actionHorizon: 'weekly', // weekly | monthly
     structDept: 'DEP-01',
-    structSub: 'module',   // module | kanban | duties | directives
-    hubSub: 'brief',       // brief | reports | meetings | people | broadcast | vault
+    structSub: 'module',     // module | kanban | duties | directives
+    structTaskFilter: 'ALL', // ALL | OPEN | IN_PROGRESS | DONE
+    hubSub: 'people',        // people | calls | brief | analytics | vault
     memberSubFilter: 'ALL',
+    memberSearch: '',
     selectedMemberIds: {},
     expandedPlans: {},
     plannerProposal: null,
@@ -547,6 +568,7 @@
 
   const IS_GAS_ENV = !!(window.google && google.script && google.script.run);
   const BAKED_APK_API_URL = '__BETE_PAWLOS_API_URL__';
+
   function getApkApiUrl() {
     const saved = (localStorage.getItem('los_api_url') || '').trim();
     if (saved) return saved;
@@ -556,47 +578,27 @@
 
   /* ==================== SPIRITUAL VERSES & OFFICIAL DUTIES (፮፥፩–፮፥፱ + 4 ማስተካከያዎች) ==================== */
   const VERSES = [
-    { ref: 'ዮሐ. 10፥11', text: '«መልካም እረኛ እኔ ነኝ፤ መልካም እረኛ ነፍሱን ስለ በጎቹ ያኖራል።»' },
-    { ref: '1ኛ ቆሮ. 16፥13', text: '«ንቁ፥ በሃይማኖት ቁሙ፥ ጎልምሱ ጠንክሩ።»' },
+    { ref: '1ኛ ቆሮ. 16፥13–14', text: '«ንቁ፥ በሃይማኖት ቁሙ፥ ጎልምሱ ጠንክሩ። በእናንተ ዘንድ ሁሉ በፍቅር ይሁን።»' },
+    { ref: '2ኛ ቆሮ. 11፥28', text: '«ዕለት ዕለት የሚከብድብኝ የአብያተ ክርስቲያናት ሁሉ አሳብ ነው።»' },
     { ref: '1ኛ ጴጥ. 3፥15', text: '«በእናንተ ስላለ ተስፋ ምክንያትን ለሚጠይቁአችሁ ሁሉ መልስ ለመስጠት ዘወትር የተዘጋጃችሁ ሁኑ።»' },
     { ref: 'ገላ. 6፥2', text: '«አንዱ የአንዱን ሸክም ይሸከም፥ እንዲሁም የክርስቶስን ሕግ ፈጽሙ።»' },
     { ref: 'ቆላ. 3፥23', text: '«የምታደርጉትን ሁሉ ለሰው ሳይሆን ለጌታ እንደምታደርጉት ከልባችሁ አድርጉት።»' }
   ];
 
-  const ROLE_OFFICIAL_DUTIES = {
-    CHAIR: [
-      'የክፍሉን አገልግሎት በበላይነት መምራትና የክፍሉን ጉባኤ መሰብሰብ (፮፥፪)',
-      'በሥራ አስፈጻሚ ጉባኤ የሚወሰኑ ውሳኔዎችንና አቅጣጫዎችን ተፈጻሚነት መከታተል',
-      '6ቱ ንዑሳን ክፍላት ሥራቸውን በአግባቡ መወጣታቸውን መከታተልና ማበረታታት',
-      'የአባላት እንክብካቤ አባላትን ከዋናው ሺት ለይቶ ለ6ቱ ንዑሳን ክፍላት መመደብ',
-      'የክፍሉን ወርሐዊ፣ የሩብ ዓመትና ዓመታዊ ዕቅድና ሪፖርት ለሥራ አስፈጻሚ ማስገባት'
-    ],
-    DEPUTY: [
-      'ሰብሳቢው በሌለበት ሰዓት ተክቶ መሥራት (፮፥፫)',
-      'የክፍሉን አባላት መንፈሳዊ ሕይወት የሚያሳድጉ የውይይት መነሻ ሐሳቦችን ማዘጋጀት',
-      'በጽ/ቤት ክፍፍል መሠረት የሚደርሱትን ንዑሳን ክፍላት እየተከታተለ መደገፍ'
-    ],
-    SECRETARY: [
-      'የስብሰባዎችን ቃለ ጉባኤ መያዝ፣ አጀንዳ ማዘጋጀትና ገቢ/ወጪ ደብዳቤዎችን መመዝገብ (፮፥፬)',
-      'የ6ቱን ንዑሳን ክፍላት ሳምንታዊ፣ ወርሐዊና የሩብ ዓመት ሪፖርት መሰብሰብና ማጠቃለል',
-      'የክፍሉን ሠነዶች፣ የአባላት ዝርዝርና የስብሰባ ውሳኔዎችን በሥርዓት ማደራጀት'
-    ],
-    SUB_HEAD: [
-      'የንዑስ ክፍሉን ሥራ በበላይነት መምራትና የዘርፎችን አፈጻጸም መከታተል',
-      'የዋናው ክፍል ውሳኔዎችንና የስብሰባ መመሪያዎችን ለክፍሉ አባላት ማስፈጸም',
-      'የንዑስ ክፍሉን ሳምንታዊ፣ ወርሐዊና የሩብ ዓመት ሪፖርት ለዋናው ክፍል ማስገባት'
-    ],
-    SUB_DEPUTY: [
-      'የንዑስ ክፍሉ ሰብሳቢ በሌለበት ተክቶ መሥራት',
-      'የክፍሉን አባላት የሚያነቃቁ የመንፈሳዊ ውይይት ሐሳቦችን ማዘጋጀት',
-      'የተመደበለትን ዘርፍ ሥራ በቅርበት መደገፍ'
-    ],
-    SUB_SECRETARY: [
-      'የንዑስ ክፍሉን ስብሰባ አጀንዳ ማዘጋጀትና ቃለ ጉባኤ መያዝ',
-      'የውሳኔዎችንና የስብሰባ መመሪያዎችን አፈጻጸም መከታተል',
-      'የንዑስ ክፍሉን መረጃዎችና ሪፖርቶች አደራጅቶ ለዋናው ጸሐፊ ማቅረብ'
-    ]
+  const DEPT_SHORT_AM = {
+    'MAIN': 'ዋና ጽ/ቤት',
+    'UNASSIGNED': 'ያልተመደቡ',
+    'DEP-01': 'እንክብካቤ',
+    'DEP-02': 'ምክክር',
+    'DEP-03': 'ንስሐ አባት',
+    'DEP-04': 'ስልጠና',
+    'DEP-05': 'መረጃ',
+    'DEP-06': 'ዕቅበተ እምነት'
   };
+
+  function deptShortAm(id) {
+    return DEPT_SHORT_AM[id] || id || 'ያልተመደቡ';
+  }
 
   const DEPT_OFFICIAL_DUTIES = {
     'DEP-01': [
@@ -642,7 +644,7 @@
   /* ==================== SVG ICONS ==================== */
   const ICO = {
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
-    plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>',
+    plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>',
     struct: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>',
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
     hub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
@@ -654,9 +656,7 @@
     const t = localStorage.getItem('los_theme') || 'midnight';
     document.documentElement.setAttribute('data-theme', t);
     if (localStorage.getItem('los_wide') === '1') document.body.classList.add('wide-mode');
-    if (!IS_GAS_ENV) {
-      document.getElementById('apkEndpointBox').classList.remove('hidden');
-    }
+    if (!IS_GAS_ENV) document.getElementById('apkEndpointBox').classList.remove('hidden');
   })();
 
   function setTheme(name) {
@@ -694,12 +694,11 @@
     openSheet('⚙️ የሲስተሙ መገናኛ ሊንክ (Apps Script)', `<p class="item-meta" style="margin-bottom:10px;">ከGoogle Apps Script (<strong>Deploy → Manage deployments</strong>) ያገኙትን <code>.../exec</code> ሊንክ አንድ ጊዜ እዚህ ይለጥፉ። <em>(Execute as: Me • Who has access: Anyone መሆኑን ያረጋግጡ)</em></p>
     <form onsubmit="saveApiUrlForm(event)">
       <div class="field"><label>Web App URL</label><input id="apkUrlInp" type="url" required value="${esc(cur)}" placeholder="https://script.google.com/macros/s/.../exec"></div>
-      <div class="row-actions">
-        <button type="submit" class="btn btn-primary" style="flex:1;">💾 አስቀምጥና ፈትሽ</button>
-      </div>
+      <button type="submit" class="btn btn-primary btn-block">💾 አስቀምጥና ፈትሽ</button>
       <div id="pingStatus" class="item-meta" style="margin-top:10px;"></div>
     </form>`);
   }
+
   function saveApiUrlForm(e) {
     e.preventDefault();
     const url = document.getElementById('apkUrlInp').value.trim();
@@ -711,7 +710,7 @@
     const st = document.getElementById('pingStatus');
     if (st) st.textContent = '🔌 ከቤተ ጳውሎስ ሰርቨር ጋር በመገናኘት ላይ...';
     runApi('apiPing', [], res => {
-      showToast('✅ ተገናኝቷል፦ ' + (res.app || 'ቤተ ጳውሎስ') + ' v' + (res.version || '7.1'));
+      showToast('✅ ተገናኝቷል፦ ' + (res.app || 'ቤተ ጳውሎስ') + ' v' + (res.version || '7.2'));
       closeSheet();
     });
   }
@@ -722,7 +721,7 @@
     el.style.background = isErr ? '#991B1B' : '#162442';
     el.style.display = 'block';
     clearTimeout(el._t);
-    el._t = setTimeout(() => { el.style.display = 'none'; }, 3600);
+    el._t = setTimeout(() => { el.style.display = 'none'; }, 3800);
   }
 
   function esc(str) {
@@ -741,9 +740,9 @@
 
   function deptNameById(id) {
     if (id === 'MAIN') return 'ዋና ጽ/ቤት';
-    if (id === 'UNASSIGNED' || !id) return 'ያልተመደበ';
+    if (id === 'UNASSIGNED' || !id) return 'ያልተመደቡ';
     const found = (STATE.data && STATE.data.departments || []).find(d => d.dept_id === id);
-    return found ? found.name_am : id;
+    return found ? found.name_am : deptShortAm(id);
   }
 
   function personNameById(id) {
@@ -758,6 +757,13 @@
     const d = new Date(String(dateStr).slice(0, 10) + 'T00:00:00');
     if (isNaN(d.getTime())) return 99;
     return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
+  }
+
+  function shiftIsoDate(iso, deltaDays) {
+    const parts = String(iso).slice(0, 10).split('-');
+    const d = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
+    d.setUTCDate(d.getUTCDate() + deltaDays);
+    return d.toISOString().slice(0, 10);
   }
 
   function copyText(text) {
@@ -787,12 +793,20 @@
     const handleResult = res => {
       if (onDone) onDone();
       if (!res || !res.ok) {
-        if (res && res.error === 'SESSION_EXPIRED') {
+        const errMsg = (res && res.error) || 'ስህተት ተፈጥሯል።';
+        if (errMsg === 'SESSION_EXPIRED') {
           doLogout(true);
           showToast('የመግቢያ ጊዜዎ አልቋል፤ እባክዎ እንደገና ይግቡ።', true);
           return;
         }
-        showToast((res && res.error) || 'ስህተት ተፈጥሯል።', true);
+        // Smart UX: if Master Student sheet is not linked yet, open the link modal immediately!
+        if (errMsg.indexOf('MASTER_NOT_LINKED') !== -1 || errMsg.indexOf('Master Student Google Sheet ገና አልተገናኘም') !== -1) {
+          if (STATE.data && STATE.data.user && STATE.data.user.system_role === 'CHAIR') {
+            openIntegrationSheet(true);
+            return;
+          }
+        }
+        showToast(errMsg.replace('MASTER_NOT_LINKED:', '').trim(), true);
         return;
       }
       if (onSuccess) onSuccess(res.data);
@@ -821,7 +835,6 @@
       const apiUrl = getApkApiUrl();
       if (!apiUrl) {
         if (onDone) onDone();
-        showToast('እባክዎ መጀመሪያ የApps Script Web App ሊንክ አንድ ጊዜ ያስገቡ።', true);
         openApiUrlSheet();
         return;
       }
@@ -859,7 +872,7 @@
     const i = Math.max(0, Math.min(100, Math.round(innerPct || 0)));
     const r1 = 38, c1 = 2 * Math.PI * r1, off1 = c1 - (o / 100) * c1;
     const r2 = 28, c2 = 2 * Math.PI * r2, off2 = c2 - (i / 100) * c2;
-    return `<svg width="92" height="92" viewBox="0 0 92 92" style="flex-shrink:0;">
+    return `<svg width="90" height="90" viewBox="0 0 92 92" style="flex-shrink:0;">
       <circle cx="46" cy="46" r="${r1}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="6"/>
       <circle cx="46" cy="46" r="${r1}" fill="none" stroke="#E8C471" stroke-width="6"
         stroke-dasharray="${c1.toFixed(1)}" stroke-dashoffset="${off1.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 46 46)"/>
@@ -899,7 +912,6 @@
     document.getElementById('loginView').classList.add('hidden');
     document.getElementById('appShell').classList.remove('hidden');
 
-    // Instant cached load for Offline-First mobile speed
     if (!STATE.data) {
       try {
         const cached = JSON.parse(localStorage.getItem('los_cached_boot') || 'null');
@@ -923,7 +935,7 @@
   function hydrateUi() {
     if (!STATE.data) return;
     const u = STATE.data.user;
-    document.getElementById('hdrTitle').textContent = u.system_role.startsWith('SUB_') ? deptNameById(u.dept_id).split(' ').slice(0,3).join(' ') : 'ቤተ ጳውሎስ — የአመራር ማዕከል';
+    document.getElementById('hdrTitle').textContent = u.system_role.startsWith('SUB_') ? deptShortAm(u.dept_id) + ' — ቤተ ጳውሎስ' : 'ቤተ ጳውሎስ — የአመራር ማዕከል';
     document.getElementById('hdrSub').textContent = u.full_name + ' • ' + u.role_label_am;
     const unread = (STATE.data.notifications && STATE.data.notifications.unread_count) || 0;
     const nb = document.getElementById('notifBadge');
@@ -941,7 +953,7 @@
     const isSub = STATE.data.user.system_role.startsWith('SUB_');
     const items = [
       { id: 'home',      ico: ICO.home,   label: 'ቤቴ' },
-      { id: 'plan',      ico: ICO.plan,   label: 'ዕቅድ' },
+      { id: 'plan',      ico: ICO.plan,   label: 'ፕላነር' },
       { id: 'structure', ico: ICO.struct, label: isSub ? 'ክፍሌ' : 'መዋቅር' },
       { id: 'members',   ico: ICO.users,  label: STATE.data.user.system_role === 'CHAIR' ? 'ምደባ' : 'አባላቴ' },
       { id: 'hub',       ico: ICO.hub,    label: 'ማዕከል' }
@@ -957,19 +969,18 @@
     const el = document.getElementById('mainBody');
     if (!STATE.data) { el.innerHTML = '<div class="card" style="text-align:center;padding:34px;">በመጫን ላይ...</div>'; return; }
     if (STATE.tab === 'home') el.innerHTML = viewHome();
-    else if (STATE.tab === 'plan') el.innerHTML = viewPlan();
+    else if (STATE.tab === 'plan') el.innerHTML = viewPlanner();
     else if (STATE.tab === 'structure') el.innerHTML = viewStructure();
     else if (STATE.tab === 'members') el.innerHTML = viewMembers();
     else if (STATE.tab === 'hub') el.innerHTML = viewHub();
   }
 
-  /* ==================== AUTO-REMINDER & URGENT ANALYZER ENGINE ==================== */
+  /* ==================== AUTO-REMINDER & URGENT ANALYZER ==================== */
   function analyzeUrgentWork() {
     const today = STATE.data.dashboard.today_date;
     const tasks = (STATE.data.tasks || []).filter(t => t.status !== 'DONE');
-    const plus3 = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const plus3 = shiftIsoDate(today, 3);
     const items = [];
-
     tasks.forEach(t => {
       const due = String(t.due_date || '').slice(0, 10);
       let urgency = 99, tag = '', cls = 'pill-muted';
@@ -979,15 +990,15 @@
       else if (due && due <= plus3) { urgency = 4; tag = 'በ3 ቀን ውስጥ'; cls = 'pill-gold'; }
       if (urgency < 99) items.push({ task: t, urgency: urgency, tag: tag, cls: cls });
     });
-
     items.sort((a, b) => a.urgency - b.urgency);
     return items.slice(0, 6);
   }
 
-  /* ==================== TAB 1: ቤቴ (CINEMATIC SANCTUARY HOME) ==================== */
+  /* ==================== TAB 1: ቤቴ (SANCTUARY HOME) ==================== */
   function viewHome() {
     const d = STATE.data.dashboard;
     const u = STATE.data.user;
+    const p = STATE.data.planner;
     const isChair = u.system_role === 'CHAIR';
     const isExec = ['CHAIR', 'DEPUTY', 'SECRETARY'].includes(u.system_role);
     const tasks = STATE.data.tasks || [];
@@ -998,6 +1009,7 @@
     const v = VERSES[new Date().getDate() % VERSES.length];
     const urgentList = analyzeUrgentWork();
     const hasOfficialSeed = tasks.some(t => String(t.title_am).indexOf('[80-') === 0 || String(t.title_am).indexOf('[20-') === 0);
+    const callsDue = (STATE.data.calls && STATE.data.calls.due_today_count) || 0;
 
     let html = `<div class="hero-sanctuary">
       <div class="hero-pattern"></div><div class="hero-glow"></div>
@@ -1010,17 +1022,16 @@
         ${orbitalGaugeSvg(outerPct, innerPct)}
       </div>
       <div class="hero-chips-row">
+        <button class="btn btn-glass btn-sm" onclick="switchTab('plan')">📅 የዛሬ ፕላነር</button>
         <button class="btn btn-glass btn-sm" onclick="openPulseSheet()">⚡ 15 ሰከንድ ሪፖርት</button>
         <button class="btn btn-glass btn-sm" onclick="openPrayerSheet()">🙏 ጸሎት / ብርታት</button>
-        ${isExec ? `<button class="btn btn-glass btn-sm" onclick="openBroadcastSheet()">📢 ቦት ቅስቀሳ</button>` : `<button class="btn btn-glass btn-sm" onclick="openHandoffSheet()">🔒 ቅብብሎሽ</button>`}
       </div>
     </div>`;
 
-    // Official 2019 Seed Prompt for Chair if needed
     if (isChair && !hasOfficialSeed) {
       html += `<div class="card" style="border:1.5px dashed var(--primary);background:var(--primary-soft);">
-        <div class="item-title" style="margin-bottom:4px;">⚡ የ2019 ዓ.ም ትክክለኛውን ዕቅድ (80% + 20% + 14 ንስሐ አባቶች + ብሎኮች) ጫን</div>
-        <div class="item-meta" style="margin-bottom:10px;">ሁሉንም 4 ማስተካከያዎች አካቷል (ፍቅረኛ/ጓደኛ በምክክር፣ 4 ዶግማ በዕቅበተ እምነት፣ ቤተሰብ በንስሐ አባት፣ ያለ ፎቶ/ቪዲዮ በመረጃ)።</div>
+        <div class="item-title" style="margin-bottom:4px;">⚡ የ2019 ዓ.ም ትክክለኛውን ዕቅድ (80%+20% + 14 ንስሐ አባቶች + ብሎኮች) ጫን</div>
+        <div class="item-meta" style="margin-bottom:10px;">41ቱን የ2019 ዓ.ም ኦፊሴላዊ ተግባራት ከ4ቱ ማስተካከያዎች ጋር በ1 ንካ ይሞላል።</div>
         <button class="btn btn-primary btn-sm" onclick="seedOfficial2019(true)">⚡ አሁኑኑ ጫን</button>
       </div>`;
     }
@@ -1029,7 +1040,6 @@
       html += `<div class="card" style="border-left:4px solid var(--amber);background:var(--amber-soft);"><div class="item-title">📚 የፈተና ሰሞን ሞድ በርቷል</div><div class="item-meta">መደበኛ ስብሰባዎች ታጥረዋል — አስቸኳይ ጉዳዮች ብቻ ይታያሉ።</div></div>`;
     }
 
-    // Active Encouragement Banners
     (d.encouragements || []).forEach(n => {
       html += `<div class="card" style="border-left:4px solid var(--emerald);background:var(--emerald-soft);">
         <div class="item-row" style="padding:0;">
@@ -1039,33 +1049,50 @@
       </div>`;
     });
 
-    // Swipeable Live Pulse KPI Strip
+    // Swipeable Live KPI Strip
     html += `<div class="h-strip">
+      <div class="stat-tile" onclick="switchTab('plan')" style="cursor:pointer;"><div class="stat-lbl">የዛሬ ፕላነር</div><div class="stat-val" style="color:var(--primary);">${p ? p.daily_blocks.length : 0}</div><div class="stat-lbl">${p ? p.daily_planned_min : 0}/${p ? p.daily_available_min : 180} ደቂቃ</div></div>
       <div class="stat-tile"><div class="stat-lbl">አስቸኳይ (ዛሬ)</div><div class="stat-val" style="color:${urgentList.length?'var(--danger)':'var(--emerald)'};">${urgentList.length}</div><div class="stat-lbl">አውቶ-ተንታኝ</div></div>
+      ${isChair ? `<div class="stat-tile" onclick="STATE.hubSub='calls';switchTab('hub')" style="cursor:pointer;"><div class="stat-lbl">የዛሬ ጥሪዎች</div><div class="stat-val" style="color:${callsDue?'var(--amber)':'var(--emerald)'};">${callsDue}</div><div class="stat-lbl">አመራሮች ክትትል</div></div>` : ''}
       <div class="stat-tile"><div class="stat-lbl">ተግባራት</div><div class="stat-val">${done}/${tasks.length}</div><div class="stat-lbl">${prog} በሂደት ላይ</div></div>
-      <div class="stat-tile"><div class="stat-lbl">ንቁ መመሪያዎች</div><div class="stat-val" style="color:var(--primary);">${(STATE.data.directives||[]).filter(x=>x.status!=='DONE').length}</div><div class="stat-lbl">ከስብሰባ</div></div>
-      <div class="stat-tile"><div class="stat-lbl">${isExec ? 'የፖርታል አባላት' : 'የክፍሌ አባላት'}</div><div class="stat-val">${isExec ? '2,476' : (STATE.data.care_members||[]).length}</div><div class="stat-lbl">${isExec ? '99.9% ቤተሰብ' : 'ክትትል'}</div></div>
     </div>`;
 
-    // ⚡ AUTO-ANALYZER & URGENT REMINDER ENGINE CARD
+    // ⚡ Auto-Analyzer & Urgent Reminder Card
     html += `<div class="card" style="border-top:3px solid var(--primary);">
       <div class="card-hdr">
         <div class="card-title">${ICO.bolt} የዕለቱ አውቶ-ተንታኝና አስቸኳይ ማስታወሻ</div>
-        <button class="btn btn-ghost btn-sm" onclick="runEveningRollover()" title="ያላለቁ የዛሬ ተግባራትን ወደ ነገ አሸጋግር">🌙 ራስ-ሰር ዝመና</button>
+        <button class="btn btn-ghost btn-sm" onclick="runEveningRollover()">🌙 ወደ ነገ አሸጋግር</button>
       </div>
       ${urgentList.length ? urgentList.map(it => `<div class="item-row">
         <div class="item-main">
           <div class="item-title"><span class="pill ${it.cls}">${esc(it.tag)}</span> ${esc(it.task.title_am)}</div>
-          <div class="item-meta">${esc(deptNameById(it.task.dept_id))} • ቀነ-ገደብ፦ ${esc(it.task.due_date || '—')}</div>
+          <div class="item-meta">${esc(deptShortAm(it.task.dept_id))} • ቀነ-ገደብ፦ ${esc(it.task.due_date || '—')}</div>
         </div>
         <div class="row-actions">
-          <button class="btn btn-ok btn-sm" onclick="setTaskStatus('${esc(it.task.task_id)}','DONE')" title="አለቀ">✓</button>
-          <button class="btn btn-ghost btn-sm" onclick="shiftTaskTomorrow('${esc(it.task.task_id)}')" title="ወደ ነገ አሸጋግር">→ ነገ</button>
+          <button class="btn btn-ok btn-sm" onclick="setTaskStatus('${esc(it.task.task_id)}','DONE')">✓</button>
+          <button class="btn btn-ghost btn-sm" onclick="shiftTaskTomorrow('${esc(it.task.task_id)}')">→ ነገ</button>
         </div>
       </div>`).join('') : '<p class="item-meta">🎉 ዛሬ የሚያስጨንቅ ያለፈበት ወይም P0 ተግባር የለም!</p>'}
     </div>`;
 
-    // 1-Line Quick Daily/Seasonal Work Capture
+    // 6-Dept Live Health Grid for Main Exec
+    if (isExec && d.dept_cards && d.dept_cards.length) {
+      html += `<div class="card">
+        <div class="card-hdr"><div class="card-title">🏛️ የ6ቱ ንዑሳን ፈጣን ጤና</div><span class="pill pill-info">ክፍልን ንካ</span></div>
+        <div class="tile-grid">
+          ${d.dept_cards.map(c => `<div class="dept-health-card" onclick="STATE.structDept='${esc(c.dept_id)}';switchTab('structure')">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong style="font-size:12.5px;">${esc(deptShortAm(c.dept_id))}</strong>
+              <span class="pill ${c.reported_this_week?'pill-ok':'pill-warn'}">${c.pct}%</span>
+            </div>
+            <div class="pbar-wrap" style="margin-top:4px;"><div class="pbar-fill" style="width:${c.pct}%"></div></div>
+            <div class="item-meta" style="margin-top:4px;">${c.done_tasks}/${c.total_tasks} • ${c.reported_this_week?'ሪፖርት ✓':'ሪፖርት ይቀራል'}</div>
+          </div>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    // 1-Line Quick Capture
     html += `<div class="card">
       <div class="card-hdr" style="margin-bottom:8px;"><div class="card-title">➕ የዕለቱ ወይም ወቅታዊ ተጨማሪ ሥራ</div></div>
       <form onsubmit="quickDailyExtra(event)" style="display:flex;gap:7px;flex-wrap:wrap;">
@@ -1078,21 +1105,144 @@
     return html;
   }
 
-  /* ==================== TAB 2: ዕቅድ (STRATEGIC 80%+20% + ACTION PLAN + PLANNER) ==================== */
-  function viewPlan() {
+  /* ==================== TAB 2: ፕላነር (FULL DAILY + WEEKLY + SMART CLARIFIER + 80/20 TREE) ==================== */
+  function viewPlanner() {
+    const p = STATE.data.planner || {};
     const plans = STATE.data.plans || [];
     const tasks = STATE.data.tasks || [];
     const today = STATE.data.dashboard.today_date;
-    const p = STATE.data.planner;
+    const selDate = p.selected_date || today;
 
     let html = `<div class="seg-bar">
-      <button class="seg-btn ${STATE.planSub==='tree'?'active':''}" onclick="STATE.planSub='tree';renderCurrentTab()">📋 ስልታዊ ዕቅድ (${plans.length})</button>
-      <button class="seg-btn ${STATE.planSub==='action'?'active':''}" onclick="STATE.planSub='action';renderCurrentTab()">🗓️ Action Plan</button>
+      <button class="seg-btn ${STATE.planSub==='daily'?'active':''}" onclick="STATE.planSub='daily';renderCurrentTab()">📅 ዕለታዊ</button>
+      <button class="seg-btn ${STATE.planSub==='weekly'?'active':''}" onclick="STATE.planSub='weekly';renderCurrentTab()">📆 ሳምንታዊ</button>
       <button class="seg-btn ${STATE.planSub==='smart'?'active':''}" onclick="STATE.planSub='smart';renderCurrentTab()">🧠 ዕቅድ ረዳት</button>
-      <button class="seg-btn ${STATE.planSub==='daily'?'active':''}" onclick="STATE.planSub='daily';renderCurrentTab()">⏱️ የዛሬ ሰሌዳ</button>
+      <button class="seg-btn ${STATE.planSub==='tree'?'active':''}" onclick="STATE.planSub='tree';renderCurrentTab()">📋 80%+20% (${plans.length})</button>
     </div>`;
 
-    if (STATE.planSub === 'tree') {
+    if (STATE.planSub === 'daily') {
+      const avail = p.daily_available_min || 180;
+      const planned = p.daily_planned_min || 0;
+      const pct = Math.min(100, Math.round((planned / Math.max(1, avail)) * 100));
+      const over = planned > avail;
+
+      // Date Navigator + Capacity Meter
+      html += `<div class="card">
+        <div class="card-hdr">
+          <div class="row-actions">
+            <button class="btn btn-ghost btn-sm" onclick="loadPlannerDate('${esc(shiftIsoDate(selDate,-1))}')">◀</button>
+            <input type="date" value="${esc(selDate)}" onchange="loadPlannerDate(this.value)" style="width:auto;padding:5px 8px;font-size:12px;">
+            <button class="btn btn-ghost btn-sm" onclick="loadPlannerDate('${esc(shiftIsoDate(selDate,1))}')">▶</button>
+            ${selDate!==today?`<button class="btn btn-primary btn-sm" onclick="loadPlannerDate('${esc(today)}')">ዛሬ</button>`:''}
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openDailyBlockSheet('${esc(selDate)}')">+ ጊዜ ብሎክ</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+          <span>የዕለቱ ጊዜ ሚዛን፦ <strong>${planned} ደቂቃ</strong> / ${avail} ደቂቃ</span>
+          <span style="color:${over?'var(--danger)':'var(--emerald)'};font-weight:800;">${over ? '⚠️ ጫና በዛ (+' + (planned - avail) + ' ደ)' : 'ቀሪ ' + (avail - planned) + ' ደ'}</span>
+        </div>
+        <div class="pbar-wrap" style="margin-bottom:12px;"><div class="pbar-fill" style="width:${pct}%;${over?'background:var(--danger);':''}"></div></div>
+
+        ${(p.day_meetings || []).length ? `<div style="margin-bottom:10px;">
+          <div class="item-meta" style="font-weight:700;margin-bottom:5px;">🔒 የዛሬ ቋሚ ስብሰባዎች</div>
+          ${p.day_meetings.map(m => `<div class="time-slot fixed">
+            <div class="time-col">${esc(m.start_time || '—')}<br><span style="font-weight:600;color:var(--muted);">${m.duration_min||45} ደ</span></div>
+            <div class="item-main"><div class="item-title">${esc(m.title_am)}</div><div class="item-meta">${esc(m.agenda_am || 'ቋሚ ስብሰባ')}</div></div>
+          </div>`).join('')}
+        </div>` : ''}
+
+        <div class="item-meta" style="font-weight:700;margin-bottom:6px;">⏱️ የዕለቱ የጊዜ ብሎኮች (${(p.daily_blocks||[]).length})</div>
+        ${(p.daily_blocks || []).length ? p.daily_blocks.map(b => {
+          const isDone = b.status === 'DONE';
+          const isFixed = b.is_fixed === true || String(b.is_fixed).toUpperCase() === 'TRUE';
+          return `<div class="time-slot ${isDone?'done':(isFixed?'fixed':'')}">
+            <div class="time-col">${esc(b.start_time)}<br>– ${esc(b.end_time)}</div>
+            <div class="item-main">
+              <div class="item-title" style="${isDone?'text-decoration:line-through;':''}">${esc(b.title_am)}</div>
+              <div class="item-meta">${b.duration_min || 30} ደቂቃ • ${isFixed ? '🔒 ቋሚ ቀጠሮ' : 'ተለዋዋጭ'}</div>
+            </div>
+            <div class="row-actions">
+              ${!isDone ? `<button class="btn btn-ok btn-sm" onclick="markBlockStatus('${esc(b.block_id)}','DONE')" title="አለቀ">✓</button>
+                <button class="btn btn-ghost btn-sm" onclick="markBlockStatus('${esc(b.block_id)}','SKIPPED')" title="ዝለል">⏭</button>` : '<span class="pill pill-ok">አለቀ</span>'}
+            </div>
+          </div>`;
+        }).join('') : '<p class="item-meta" style="padding:8px 0;">ለዚህ ቀን የተመዘገበ የጊዜ ብሎክ የለም — «+ ጊዜ ብሎክ» ተጭነው ሰዓትዎን ይመድቡ።</p>'}
+
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="item-meta">🌙 ያላለቁ የዛሬ ተግባራት፦ <strong>${p.rollover_eligible_count || 0}</strong></span>
+          <button class="btn btn-warn btn-sm" onclick="runEveningRollover()">🌙 የምሽት ዝመና (ወደ ነገ አሸጋግር)</button>
+        </div>
+      </div>`;
+    }
+    else if (STATE.planSub === 'weekly') {
+      const top3 = Array.isArray(p.weekly_top3) ? p.weekly_top3 : ['', '', ''];
+      const wAvail = p.weekly_available_min || 1080;
+      const wPlan = p.weekly_planned_min || 0;
+      const wPct = Math.min(100, Math.round((wPlan / Math.max(1, wAvail)) * 100));
+
+      html += `<div class="card">
+        <div class="card-hdr">
+          <div class="card-title">📆 የሳምንቱ ፕላንና ግምገማ (${esc(p.week_id || '')})</div>
+          <span class="pill pill-gold">${esc(p.week_start || '')} → ${esc(p.week_end || '')}</span>
+        </div>
+        <div class="item-meta" style="margin-bottom:6px;">የሳምንቱ ተግባራት፦ <strong>${p.weekly_tasks_done||0}/${p.weekly_tasks_total||0}</strong> • የታቀደ ጊዜ፦ <strong>${wPlan}/${wAvail} ደ</strong></div>
+        <div class="pbar-wrap" style="margin-bottom:14px;"><div class="pbar-fill" style="width:${wPct}%"></div></div>
+
+        <form onsubmit="submitWeeklyPlanForm(event)">
+          <div class="field"><label>🥇 የሳምንቱ 1ኛ ዋና ቅድሚያ</label><input id="wp1" value="${esc(top3[0]||'')}" placeholder="በዚህ ሳምንት የግድ መጠናቀቅ ያለበት #1..."></div>
+          <div class="field"><label>🥈 የሳምንቱ 2ኛ ዋና ቅድሚያ</label><input id="wp2" value="${esc(top3[1]||'')}" placeholder="ዋና ቅድሚያ #2..."></div>
+          <div class="field"><label>🥉 የሳምንቱ 3ኛ ዋና ቅድሚያ</label><input id="wp3" value="${esc(top3[2]||'')}" placeholder="ዋና ቅድሚያ #3..."></div>
+          <div class="grid-2">
+            <div class="field"><label>የሳምንቱ ነጻ ደቂቃ</label><input id="wpMin" type="number" value="${wAvail}"></div>
+            <div class="field"><label>የሳምንቱ ግምገማ ነጥብ (ከ10)</label><input id="wpScore" type="number" min="1" max="10" value="${esc(p.weekly_review_score||'')}" placeholder="1–10"></div>
+          </div>
+          <div class="field"><label>የሳምንቱ ትምህርትና ማስታወሻ</label><textarea id="wpLes" placeholder="ምን ተሳካ? በሚቀጥለው ሳምንት ምን ይሻሻል?">${esc(p.weekly_lessons_am||'')}</textarea></div>
+          <button type="submit" class="btn btn-primary btn-block">💾 የሳምንቱን ፕላንና ግምገማ አስቀምጥ</button>
+        </form>
+      </div>`;
+
+      // Weekly / Monthly Action Plan right below
+      const plus7 = shiftIsoDate(today, 7);
+      const plus30 = shiftIsoDate(today, 30);
+      const actList = tasks.filter(t => {
+        const due = String(t.due_date || '').slice(0, 10);
+        if (STATE.actionHorizon === 'weekly') return t.status !== 'DONE' && (!due || due <= plus7);
+        return (!due || due <= plus30);
+      });
+      html += `<div class="card">
+        <div class="card-hdr">
+          <div class="card-title">🗓️ Action Plan (${actList.length})</div>
+          <div class="row-actions">
+            <button class="fpill ${STATE.actionHorizon==='weekly'?'active':''}" onclick="STATE.actionHorizon='weekly';renderCurrentTab()">የሳምንቱ</button>
+            <button class="fpill ${STATE.actionHorizon==='monthly'?'active':''}" onclick="STATE.actionHorizon='monthly';renderCurrentTab()">የወሩ</button>
+          </div>
+        </div>
+        ${actList.length ? actList.map(taskRowCompact).join('') : '<p class="item-meta">በዚህ ጊዜ ክልል የተመደበ ተግባር የለም።</p>'}
+      </div>`;
+    }
+    else if (STATE.planSub === 'smart') {
+      html += `<div class="card">
+        <div class="card-hdr"><div class="card-title">🧠 የአማርኛ ዕቅድ ተንታኝ (Smart Planner)</div></div>
+        <p class="item-meta" style="margin-bottom:10px;">ማንኛውንም ዕቅድ በተራ አማርኛ ሲጽፉ ራሱ ወደ ንዑስ ተግባራት ከፋፍሎ፣ ክፍል መድቦና የጊዜ ግጭት ፈትሾ ያቀርብልዎታል።</p>
+        <form onsubmit="runSmartClarify(event)">
+          <div class="field"><label>ዕቅድዎን በአማርኛ ይጻፉ</label><textarea id="spRawText" required placeholder="ለምሳሌ፦ የታኅሣሥ 18 የሕይወት ቀን ዝግጅትና የንስሐ ቤተሰቦች ጥሪ"></textarea></div>
+          <div class="grid-2">
+            <div class="field"><label>መጀመሪያ</label><input id="spStart" type="date" value="${esc(today)}"></div>
+            <div class="field"><label>መጨረሻ</label><input id="spDue" type="date" value="${esc(p.week_end || shiftIsoDate(today, 7))}"></div>
+          </div>
+          <button id="spClarifyBtn" type="submit" class="btn btn-primary btn-block">🔍 ተንትንና ንዑስ ተግባራትን አቅርብ</button>
+        </form>
+        ${STATE.plannerProposal ? `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+          <div class="item-title" style="color:var(--primary);margin-bottom:4px;">✨ ${esc(STATE.plannerProposal.dept_name)} (${STATE.plannerProposal.subtasks.length} ተግባራት • ${STATE.plannerProposal.total_est_minutes} ደ)</div>
+          <div class="item-meta" style="margin-bottom:8px;">ውጤት፦ ${esc(STATE.plannerProposal.expected_outcome)}</div>
+          ${(STATE.plannerProposal.conflicts||[]).length ? `<div class="pill pill-danger" style="margin-bottom:8px;">⚠️ ${esc(STATE.plannerProposal.conflicts.join(' • '))}</div>` : ''}
+          ${STATE.plannerProposal.subtasks.map(s => `<div class="item-row"><div class="item-main"><div class="item-title">${s.step_no}. ${esc(s.title_am)}</div><div class="item-meta">${esc(s.suggested_date)} • ${s.est_minutes} ደ</div></div></div>`).join('')}
+          <div class="row-actions" style="margin-top:10px;"><button class="btn btn-ok btn-sm" onclick="approveSmartPlan()">✓ አጽድቅና ወደ ፕላነር አስገባ</button><button class="btn btn-ghost btn-sm" onclick="STATE.plannerProposal=null;renderCurrentTab()">ተወው</button></div>
+        </div>` : ''}
+      </div>`;
+    }
+    else if (STATE.planSub === 'tree') {
       html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
         <span class="pill pill-gold">80% ስልታዊ + 20% ክፍላዊ • 103,300 ብር</span>
         <button class="btn btn-primary btn-sm" onclick="openPlanSheet()">+ አዲስ ዕቅድ</button>
@@ -1106,7 +1256,7 @@
         return `<div class="card" style="padding:14px;">
           <div style="cursor:pointer;" onclick="STATE.expandedPlans['${esc(pl.plan_id)}']=!STATE.expandedPlans['${esc(pl.plan_id)}'];renderCurrentTab()">
             <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px;">
-              <span class="pill pill-info">${esc(deptNameById(pl.dept_id).split(' ').slice(0,3).join(' '))}</span>
+              <span class="pill pill-info">${esc(deptShortAm(pl.dept_id))}</span>
               <span class="pill ${pct>=80?'pill-ok':'pill-gold'}">${pd}✓/${pp}▶/${pt.length} (${pct}%)</span>
             </div>
             <div class="item-title">${esc(pl.title_am)}</div>
@@ -1123,50 +1273,6 @@
         </div>`;
       }).join('') : '<div class="card"><p class="item-meta">የተመዘገበ ዕቅድ የለም።</p></div>';
     }
-    else if (STATE.planSub === 'action') {
-      const plus7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-      const plus30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-      const filtered = tasks.filter(t => {
-        const due = String(t.due_date || '').slice(0, 10);
-        if (STATE.actionHorizon === 'daily') return t.status !== 'DONE' && (!due || due <= today || t.priority === 'P0');
-        if (STATE.actionHorizon === 'weekly') return t.status !== 'DONE' && (!due || due <= plus7);
-        return (!due || due <= plus30);
-      });
-      html += `<div class="pill-row">
-        <button class="fpill ${STATE.actionHorizon==='daily'?'active':''}" onclick="STATE.actionHorizon='daily';renderCurrentTab()">⚡ የዕለቱ Action</button>
-        <button class="fpill ${STATE.actionHorizon==='weekly'?'active':''}" onclick="STATE.actionHorizon='weekly';renderCurrentTab()">📆 የሳምንቱ Action</button>
-        <button class="fpill ${STATE.actionHorizon==='monthly'?'active':''}" onclick="STATE.actionHorizon='monthly';renderCurrentTab()">🗓️ የወሩ Action</button>
-      </div>
-      <div class="card">
-        <div class="card-hdr"><div class="card-title">የ${STATE.actionHorizon==='daily'?'ዕለቱ':(STATE.actionHorizon==='weekly'?'ሳምንቱ':'ወሩ')} Action Plan (${filtered.length})</div><button class="btn btn-ghost btn-sm" onclick="exportCsv('tasks','ALL')">📊 Excel</button></div>
-        ${filtered.length ? filtered.map(taskRowCompact).join('') : '<p class="item-meta">በዚህ ጊዜ ክልል የተመደበ ተግባር የለም።</p>'}
-      </div>`;
-    }
-    else if (STATE.planSub === 'smart') {
-      html += `<div class="card">
-        <div class="card-hdr"><div class="card-title">🧠 የአማርኛ ዕቅድ ተንታኝ (Smart Planner)</div></div>
-        <form onsubmit="runSmartClarify(event)">
-          <div class="field"><label>ዕቅድዎን በተራ አማርኛ ይጻፉ</label><textarea id="spRawText" required placeholder="ለምሳሌ፦ የታኅሣሥ 18 የሕይወት ቀን ዝግጅትና የንስሐ ቤተሰቦች ጥሪ"></textarea></div>
-          <div class="grid-2">
-            <div class="field"><label>መጀመሪያ</label><input id="spStart" type="date" value="${esc(today)}"></div>
-            <div class="field"><label>መጨረሻ</label><input id="spDue" type="date" value="${esc(p ? p.week_end : today)}"></div>
-          </div>
-          <button id="spClarifyBtn" type="submit" class="btn btn-primary btn-block">🔍 ተንትንና ንዑስ ተግባራትን አቅርብ</button>
-        </form>
-        ${STATE.plannerProposal ? `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-          <div class="item-title" style="color:var(--primary);margin-bottom:6px;">✨ የትንተና ውጤት (${STATE.plannerProposal.subtasks.length} ተግባራት)</div>
-          ${STATE.plannerProposal.subtasks.map(s => `<div class="item-row"><div class="item-main"><div class="item-title">${s.step_no}. ${esc(s.title_am)}</div><div class="item-meta">${esc(s.suggested_date)} • ${s.est_minutes} ደ</div></div></div>`).join('')}
-          <div class="row-actions" style="margin-top:10px;"><button class="btn btn-ok btn-sm" onclick="approveSmartPlan()">✓ አጽድቅና መዝግብ</button><button class="btn btn-ghost btn-sm" onclick="STATE.plannerProposal=null;renderCurrentTab()">ተወው</button></div>
-        </div>` : ''}
-      </div>`;
-    }
-    else if (STATE.planSub === 'daily' && p) {
-      html += `<div class="card">
-        <div class="card-hdr"><div class="card-title">⏱️ የዛሬ ሰሌዳ (${esc(p.selected_date)})</div><button class="btn btn-primary btn-sm" onclick="openDailyBlockSheet()">+ ብሎክ</button></div>
-        <div class="item-meta" style="margin-bottom:10px;">የተመደበ፦ ${p.daily_planned_min} ደ / ነጻ፦ ${p.daily_available_min} ደ</div>
-        ${(p.daily_blocks||[]).length ? p.daily_blocks.map(b => `<div class="item-row"><div class="item-main"><div class="item-title" style="${b.status==='DONE'?'text-decoration:line-through;opacity:.55;':''}"><span class="pill pill-info">${esc(b.start_time)}–${esc(b.end_time)}</span> ${esc(b.title_am)}</div></div>${b.status!=='DONE'?`<button class="btn btn-ok btn-sm" onclick="markBlockStatus('${esc(b.block_id)}','DONE')">✓</button>`:'<span class="pill pill-ok">አለቀ</span>'}</div>`).join('') : '<p class="item-meta">ዛሬ የተመዘገበ የጊዜ ብሎክ የለም።</p>'}
-      </div>`;
-    }
     return html;
   }
 
@@ -1178,7 +1284,7 @@
         <div class="item-title" style="${isDone?'text-decoration:line-through;opacity:.55;':''}">
           <span class="pill ${pCls}">${esc(t.priority)}</span> ${esc(t.title_am)}
         </div>
-        <div class="item-meta">${esc(statusLabel(t.status))} • ${esc(t.due_date||'—')} • ${esc(personNameById(t.owner_id))}</div>
+        <div class="item-meta">${esc(deptShortAm(t.dept_id))} • ${esc(statusLabel(t.status))} • ${esc(t.due_date||'—')} • ${esc(personNameById(t.owner_id))}</div>
       </div>
       <div class="row-actions">
         ${t.status==='OPEN'?`<button class="btn btn-warn btn-sm" onclick="setTaskStatus('${esc(t.task_id)}','IN_PROGRESS')">▶</button>`:''}
@@ -1188,21 +1294,22 @@
     </div>`;
   }
 
-  /* ==================== TAB 3: መዋቅር (6 DEPTS + SPECIAL MODULES + OFFICIAL DUTIES) ==================== */
+  /* ==================== TAB 3: መዋቅር (6 DEPTS IN CLEAN AMHARIC + MODULES + DUTIES) ==================== */
   function viewStructure() {
     const u = STATE.data.user;
     const isExec = ['CHAIR', 'DEPUTY', 'SECRETARY'].includes(u.system_role);
     const depts = STATE.data.departments || [];
     const curDept = isExec ? STATE.structDept : u.dept_id;
     const deptObj = depts.find(d => d.dept_id === curDept) || { dept_id: curDept, name_am: deptNameById(curDept), mandate_scope: '' };
-    const dTasks = (STATE.data.tasks || []).filter(t => t.dept_id === curDept);
+    const allDeptTasks = (STATE.data.tasks || []).filter(t => t.dept_id === curDept);
+    const dTasks = STATE.structTaskFilter === 'ALL' ? allDeptTasks : allDeptTasks.filter(t => t.status === STATE.structTaskFilter);
     const dDirs = (STATE.data.directives || []).filter(dc => dc.dept_id === curDept || dc.dept_id === 'ALL');
-    const duties = DEPT_OFFICIAL_DUTIES[curDept] || (ROLE_OFFICIAL_DUTIES[u.system_role] || []);
+    const duties = DEPT_OFFICIAL_DUTIES[curDept] || [];
 
     let html = '';
     if (isExec) {
       html += `<div class="pill-row">
-        ${depts.map(d => `<button class="fpill ${curDept===d.dept_id?'active':''}" onclick="STATE.structDept='${esc(d.dept_id)}';renderCurrentTab()">${esc(d.name_am.split(' ').slice(0,2).join(' '))}</button>`).join('')}
+        ${depts.map(d => `<button class="fpill ${curDept===d.dept_id?'active':''}" onclick="STATE.structDept='${esc(d.dept_id)}';renderCurrentTab()">${esc(deptShortAm(d.dept_id))}</button>`).join('')}
         <button class="fpill ${curDept==='MAIN'?'active':''}" onclick="STATE.structDept='MAIN';renderCurrentTab()">ዋና ጽ/ቤት</button>
       </div>`;
     }
@@ -1214,18 +1321,22 @@
 
     html += `<div class="seg-bar">
       <button class="seg-btn ${STATE.structSub==='module'?'active':''}" onclick="STATE.structSub='module';renderCurrentTab()">✨ ልዩ ሞጁል</button>
-      <button class="seg-btn ${STATE.structSub==='kanban'?'active':''}" onclick="STATE.structSub='kanban';renderCurrentTab()">📌 ተግባራት (${dTasks.length})</button>
+      <button class="seg-btn ${STATE.structSub==='kanban'?'active':''}" onclick="STATE.structSub='kanban';renderCurrentTab()">📌 ተግባራት (${allDeptTasks.length})</button>
       <button class="seg-btn ${STATE.structSub==='duties'?'active':''}" onclick="STATE.structSub='duties';renderCurrentTab()">📜 ቋሚ ድርሻ (${duties.length})</button>
       <button class="seg-btn ${STATE.structSub==='directives'?'active':''}" onclick="STATE.structSub='directives';renderCurrentTab()">📢 መመሪያ (${dDirs.filter(x=>x.status!=='DONE').length})</button>
     </div>`;
 
-    if (STATE.structSub === 'module') {
-      html += renderDeptSpecialModule(curDept);
-    }
+    if (STATE.structSub === 'module') html += renderDeptSpecialModule(curDept);
     else if (STATE.structSub === 'kanban') {
       html += `<div class="card">
-        <div class="card-hdr"><div class="card-title">📌 የ${esc(deptObj.name_am)} ተግባራት</div><button class="btn btn-primary btn-sm" onclick="openTaskSheet(null,'','${esc(curDept)}')">+ አዲስ</button></div>
-        ${dTasks.length ? dTasks.map(taskRowCompact).join('') : '<p class="item-meta">ምንም ተግባር የለም።</p>'}
+        <div class="card-hdr">
+          <div class="card-title">📌 የ${esc(deptShortAm(curDept))} ተግባራት</div>
+          <button class="btn btn-primary btn-sm" onclick="openTaskSheet(null,'','${esc(curDept)}')">+ አዲስ</button>
+        </div>
+        <div class="pill-row">
+          ${[['ALL','ሁሉም'],['OPEN','የሚጀመር'],['IN_PROGRESS','በሂደት'],['DONE','ተጠናቋል']].map(([k,lbl])=>`<button class="fpill ${STATE.structTaskFilter===k?'active':''}" onclick="STATE.structTaskFilter='${k}';renderCurrentTab()">${lbl}</button>`).join('')}
+        </div>
+        ${dTasks.length ? dTasks.map(taskRowCompact).join('') : '<p class="item-meta">በዚህ ማጣሪያ ውስጥ ተግባር የለም።</p>'}
       </div>`;
     }
     else if (STATE.structSub === 'duties') {
@@ -1242,7 +1353,7 @@
         <div class="card-hdr"><div class="card-title">📢 በስብሰባ የተሰጡ መመሪያዎች</div>${isExec?`<button class="btn btn-primary btn-sm" onclick="openDirectiveSheet('${esc(curDept)}')">+ መመሪያ</button>`:''}</div>
         ${dDirs.length ? dDirs.map(dc => `<div class="item-row">
           <div class="item-main"><div class="item-title" style="${dc.status==='DONE'?'text-decoration:line-through;opacity:.55;':''}"><span class="pill ${dc.status==='DONE'?'pill-ok':'pill-gold'}">${dc.status==='DONE'?'ተፈጽሟል':'ንቁ'}</span> ${esc(dc.decision_am)}</div><div class="item-meta">ቀነ-ገደብ፦ ${esc(dc.due_date||'—')}</div></div>
-          ${dc.status!=='DONE'&&isExec?`<button class="btn btn-ok btn-sm" onclick="markDecisionDone('${esc(dc.decision_id)}')">✓</button>`:''}
+          ${dc.status!=='DONE'&&isExec?`<div class="row-actions">${!dc.linked_task_id?`<button class="btn btn-ghost btn-sm" onclick="convertDecision('${esc(dc.decision_id)}')" title="ወደ ተግባር ቀይር">→ ተግባር</button>`:''}<button class="btn btn-ok btn-sm" onclick="markDecisionDone('${esc(dc.decision_id)}')">✓</button></div>`:''}
         </div>`).join('') : '<p class="item-meta">ለዚህ ክፍል የተመዘገበ የስብሰባ መመሪያ የለም።</p>'}
       </div>`;
     }
@@ -1261,7 +1372,7 @@
             <button class="btn btn-ghost btn-sm" onclick="syncNolawiNow()">🔄 ኖላዊ Sync</button>
           </div>
         </div>
-        <div class="item-meta" style="margin-bottom:10px;">በ16 ብሎክ አይገደብም — ማንኛውንም ዶርም/ካምፓስ መጨመር ይቻላል። ሪፖርት የላኩ፦ <strong>${repCount}/${blks.length}</strong></div>
+        <div class="item-meta" style="margin-bottom:10px;">ማንኛውንም ዶርም/ካምፓስ መጨመር ይቻላል። ሪፖርት የላኩ፦ <strong>${repCount}/${blks.length}</strong></div>
         <div class="tile-grid">
           ${blks.map(b => {
             const ok = b.nolawi_reported === true || String(b.nolawi_reported).toUpperCase() === 'TRUE';
@@ -1284,13 +1395,13 @@
       const totComm = fths.reduce((s, f) => s + (parseInt(f.communion_count, 10) || 0), 0);
       return `<div class="card">
         <div class="card-hdr">
-          <div class="card-title">✝️ የ14ቱ ንስሐ አባቶችና የቤተሰብ መዋቅር ማዕከል</div>
+          <div class="card-title">✝️ የ14ቱ ንስሐ አባቶችና የቤተሰብ መዋቅር</div>
           <button class="btn btn-primary btn-sm" onclick="openFatherSheet()">+ አባት</button>
         </div>
         <div class="h-strip" style="margin-bottom:10px;">
           <div class="stat-tile"><div class="stat-lbl">ጠቅላላ ልጆች</div><div class="stat-val">${totKids}</div></div>
-          <div class="stat-tile"><div class="stat-lbl">ንስሐ የገቡ (ቁጥር)</div><div class="stat-val" style="color:var(--primary);">${totConf}</div></div>
-          <div class="stat-tile"><div class="stat-lbl">ቅዱስ ቁርባን (ቁጥር)</div><div class="stat-val" style="color:var(--emerald);">${totComm}</div></div>
+          <div class="stat-tile"><div class="stat-lbl">ንስሐ የገቡ</div><div class="stat-val" style="color:var(--primary);">${totConf}</div></div>
+          <div class="stat-tile"><div class="stat-lbl">ቅዱስ ቁርባን</div><div class="stat-val" style="color:var(--emerald);">${totComm}</div></div>
         </div>
         <div class="tile-grid">
           ${fths.map(f => {
@@ -1317,7 +1428,7 @@
     }
     if (deptId === 'DEP-06') {
       return `<div class="card">
-        <div class="card-hdr"><div class="card-title">🛡️ የዕቅበተ እምነት 4ቱ የዶግማ ግንባሮች (6ኛ ን/ክ)</div></div>
+        <div class="card-hdr"><div class="card-title">🛡️ የዕቅበተ እምነት 4ቱ የዶግማ ግንባሮች</div></div>
         <div class="pill-row">
           <span class="pill pill-danger">1. ፕሮቴስታንት</span>
           <span class="pill pill-gold">2. እስልምና / ሙስሊም</span>
@@ -1346,16 +1457,22 @@
     return `<div class="card"><div class="card-title">🏛️ ዋና ጽ/ቤት — የ6ቱ ንዑሳን ቅንጅት</div><p class="item-meta" style="margin-top:6px;">ሳምንታዊ ስብሰባ፣ ወደ አገልግሎት ክፍላት ምደባ፣ 5 ዙር የአዳር መርሐ ግብር እና የበረቱ ተማሪዎች ዕውቅና።</p></div>`;
   }
 
-  /* ==================== TAB 4: አባላቴ / ምደባ (CARE-ONLY FILTER + SUB-DEPT SILENCE RADAR) ==================== */
+  /* ==================== TAB 4: ምደባ / አባላቴ (CHAIR MASTER SYNC + 1-TAP DISTRIBUTE) ==================== */
   function viewMembers() {
     const u = STATE.data.user;
     const isChair = u.system_role === 'CHAIR';
     const members = STATE.data.care_members || [];
     const depts = STATE.data.departments || [];
+    const q = (STATE.memberSearch || '').trim().toLowerCase();
 
-    const filtered = (isChair && STATE.memberSubFilter !== 'ALL')
-      ? members.filter(m => String(m.assigned_sub_dept || 'UNASSIGNED') === STATE.memberSubFilter)
-      : members;
+    const filtered = members.filter(m => {
+      if (isChair && STATE.memberSubFilter !== 'ALL' && String(m.assigned_sub_dept || 'UNASSIGNED') !== STATE.memberSubFilter) return false;
+      if (q) {
+        const hay = (m.full_name + ' ' + m.phone + ' ' + m.dorm_block + ' ' + m.dept_study).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
 
     let html = '';
     if (isChair) {
@@ -1364,57 +1481,79 @@
 
       html += `<div class="card" style="border-top:3px solid var(--primary);">
         <div class="card-hdr">
-          <div class="card-title">🎯 የሰብሳቢ የአባላት እንክብካቤ መለያና ምደባ</div>
-          <div class="row-actions"><button class="btn btn-primary btn-sm" onclick="syncCareFromMasterNow()">🔄 ከMaster Student አመሳስል</button><button class="btn btn-ghost btn-sm" onclick="openCareImportSheet()">📥 በእጅ</button></div>
+          <div class="card-title">🎯 የአባላት ክፍል ምደባ (ከMaster Student)</div>
+          <div class="row-actions">
+            <button class="btn btn-primary btn-sm" onclick="syncCareFromMasterNow()">🔄 ከMaster አምጣ</button>
+            <button class="btn btn-ghost btn-sm" onclick="openIntegrationSheet(false)" title="Master Student ሊንክ አስተካክል">🔗</button>
+            <button class="btn btn-ghost btn-sm" onclick="openCareImportSheet()">📥 በእጅ</button>
+          </div>
         </div>
-        <div class="item-meta" style="margin-bottom:10px;">ጠቅላላ የአባላት እንክብካቤ አባላት፦ <strong>${members.length}</strong> • ያልተመደቡ፦ <strong style="color:var(--amber);">${unassignedCount}</strong></div>
+        <div class="item-meta" style="margin-bottom:10px;">ከMaster Student የአባላት ክፍል የሆኑት ወደዚህ ገጽ ይመጣሉ፤ ከዚያ እርስዎ ለ6ቱ ንዑሳን ያከፋፍሏቸዋል። ጠቅላላ፦ <strong>${members.length}</strong> • ያልተመደቡ፦ <strong style="color:var(--amber);">${unassignedCount}</strong></div>
+
+        <div class="field" style="margin-bottom:10px;">
+          <input value="${esc(STATE.memberSearch)}" oninput="STATE.memberSearch=this.value;renderCurrentTab()" placeholder="🔍 በስም፣ ስልክ ወይም ብሎክ ፈልግ...">
+        </div>
+
         <div class="pill-row">
           <button class="fpill ${STATE.memberSubFilter==='ALL'?'active':''}" onclick="STATE.memberSubFilter='ALL';renderCurrentTab()">ሁሉም (${members.length})</button>
           <button class="fpill ${STATE.memberSubFilter==='UNASSIGNED'?'active':''}" onclick="STATE.memberSubFilter='UNASSIGNED';renderCurrentTab()">ያልተመደቡ (${unassignedCount})</button>
-          ${depts.map(d => `<button class="fpill ${STATE.memberSubFilter===d.dept_id?'active':''}" onclick="STATE.memberSubFilter='${esc(d.dept_id)}';renderCurrentTab()">${esc(d.dept_id)}</button>`).join('')}
+          ${depts.map(d => {
+            const c = members.filter(m => m.assigned_sub_dept === d.dept_id).length;
+            return `<button class="fpill ${STATE.memberSubFilter===d.dept_id?'active':''}" onclick="STATE.memberSubFilter='${esc(d.dept_id)}';renderCurrentTab()">${esc(deptShortAm(d.dept_id))} (${c})</button>`;
+          }).join('')}
         </div>
-        ${selCount > 0 ? `<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:9px;background:var(--primary-soft);border-radius:12px;">
+
+        ${selCount > 0 ? `<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:10px;background:var(--primary-soft);border-radius:12px;">
           <strong style="font-size:12px;">${selCount} ተመርጠዋል →</strong>
           <select id="bulkTargetDept" style="width:auto;padding:6px 10px;font-size:12px;">
-            ${depts.map(d => `<option value="${esc(d.dept_id)}">${esc(d.name_am)}</option>`).join('')}
+            ${depts.map(d => `<option value="${esc(d.dept_id)}">${esc(deptShortAm(d.dept_id))}</option>`).join('')}
           </select>
           <button class="btn btn-primary btn-sm" onclick="bulkAssignSelected()">መድብ</button>
+          <button class="btn btn-ghost btn-sm" onclick="STATE.selectedMemberIds={};renderCurrentTab()">✕</button>
         </div>` : ''}
       </div>`;
     }
 
     html += `<div class="card">
       <div class="card-hdr">
-        <div class="card-title">💛 ${isChair ? 'የተመዘገቡ የእንክብካቤ አባላት' : 'የክፍሌ አባላት (የዝምታ ራዳር)'} (${filtered.length})</div>
+        <div class="card-title">💛 ${isChair ? 'የአባላት እንክብካቤ ዝርዝር' : 'የክፍሌ አባላት (የዝምታ ራዳር)'} (${filtered.length})</div>
       </div>
-      ${filtered.length ? filtered.map(m => {
+      ${filtered.length ? filtered.slice(0, 120).map(m => {
         const dAgo = daysSince(m.last_checked_at);
         const rCls = dAgo <= 7 ? 'pill-ok' : (dAgo <= 13 ? 'pill-warn' : 'pill-danger');
         const rLbl = !m.last_checked_at ? 'ገና አልተጠየቀም' : (dAgo === 0 ? 'ዛሬ ተጠይቋል' : dAgo + ' ቀን ሆነው');
-        const smsBody = encodeURIComponent('ሰላም ' + m.full_name + '፣ ከወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ የአባላት ጉዳይ ክፍል ነን። ደህንነትህ/ሽ እንዴት ነው? እግዚአብሔር ያበርታህ/ሽ!');
+        const smsBody = encodeURIComponent('ሰላም ' + m.full_name + '፣ ከወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ የአባላት ጉዳይ ክፍል (ቤተ ጳውሎስ) ነን። ደህንነትህ/ሽ እንዴት ነው?');
         return `<div class="item-row">
-          ${isChair ? `<input type="checkbox" style="width:18px;height:18px;margin-top:3px;" ${STATE.selectedMemberIds[m.member_id]?'checked':''} onchange="STATE.selectedMemberIds['${esc(m.member_id)}']=this.checked;renderCurrentTab()">` : ''}
+          ${isChair ? `<input type="checkbox" style="width:18px;height:18px;margin-top:3px;flex-shrink:0;" ${STATE.selectedMemberIds[m.member_id]?'checked':''} onchange="STATE.selectedMemberIds['${esc(m.member_id)}']=this.checked;renderCurrentTab()">` : ''}
           <div class="item-main">
             <div class="item-title pii">${esc(m.full_name)} <span class="pill ${rCls}">${rLbl}</span></div>
-            <div class="item-meta pii">${esc(m.phone || '—')} • ${esc(m.dorm_block || '—')} • ${esc(m.dept_study || '—')} • <strong>${esc(deptNameById(m.assigned_sub_dept).split(' ').slice(0,2).join(' '))}</strong></div>
+            <div class="item-meta pii">${esc(m.phone || 'ስልክ የለም')} • ${esc(m.dorm_block || '—')} • ${esc(m.dept_study || '—')}</div>
+            ${isChair ? `<div style="margin-top:6px;">
+              <select style="width:auto;padding:4.5px 9px;font-size:11.5px;border-radius:9px;" onchange="assignSingleMember('${esc(m.member_id)}',this.value)">
+                <option value="UNASSIGNED" ${(!m.assigned_sub_dept||m.assigned_sub_dept==='UNASSIGNED')?'selected':''}>— ያልተመደበ —</option>
+                ${depts.map(d => `<option value="${esc(d.dept_id)}" ${m.assigned_sub_dept===d.dept_id?'selected':''}>→ ${esc(deptShortAm(d.dept_id))}</option>`).join('')}
+              </select>
+            </div>` : ''}
           </div>
           <div class="row-actions">
             ${m.phone ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(m.phone)}">📞</a><a class="btn btn-ghost btn-sm" href="sms:${esc(m.phone)}?body=${smsBody}">💬</a>` : ''}
-            <button class="btn btn-ok btn-sm" onclick="markMemberChecked('${esc(m.member_id)}')">✓ ተጠየቀ</button>
+            <button class="btn btn-ok btn-sm" onclick="markMemberChecked('${esc(m.member_id)}')">✓</button>
           </div>
         </div>`;
-      }).join('') : `<p class="item-meta">${isChair ? 'ገና አባላት አልገቡም — «📥 ከዋናው ሺት ለይና አስገባ» ይንኩ።' : 'ለክፍልዎ የተመደበ አባል ገና የለም።'}</p>`}
+      }).join('') : `<p class="item-meta">${isChair ? 'ገና አባላት አልገቡም — ከላይ «🔄 ከMaster አምጣ» የሚለውን ይንኩ (መጀመሪያ ካልተገናኘ የMaster Student ሊንክ መለጠፊያው እዚያው ይከፈታል)።' : 'ለክፍልዎ የተመደበ አባል ገና የለም።'}</p>`}
     </div>`;
 
     return html;
   }
 
-  /* ==================== TAB 5: ማዕከል (SECRETARY, BROADCAST, PEOPLE, VAULT & EXPORTS) ==================== */
+  /* ==================== TAB 5: ማዕከል (17 LEADERS ROSTER, CALLS, SECRETARY, ANALYTICS, VAULT) ==================== */
   function viewHub() {
     const u = STATE.data.user;
     const isChair = u.system_role === 'CHAIR';
     const isExec = ['CHAIR', 'DEPUTY', 'SECRETARY'].includes(u.system_role);
     const h = STATE.data.secretary_hub;
+    const an = STATE.data.analytics;
+    const cal = STATE.data.calls;
 
     if (!isExec) {
       return `<div class="card">
@@ -1429,70 +1568,141 @@
     }
 
     let html = `<div class="seg-bar">
-      <button class="seg-btn ${STATE.hubSub==='brief'?'active':''}" onclick="STATE.hubSub='brief';renderCurrentTab()">☀️ ማጠቃለያ</button>
-      <button class="seg-btn ${STATE.hubSub==='reports'?'active':''}" onclick="STATE.hubSub='reports';renderCurrentTab()">📑 ሪፖርት (${h?h.pending_reports.length:0})</button>
-      <button class="seg-btn ${STATE.hubSub==='meetings'?'active':''}" onclick="STATE.hubSub='meetings';renderCurrentTab()">🗓️ ስብሰባ</button>
-      <button class="seg-btn ${STATE.hubSub==='people'?'active':''}" onclick="STATE.hubSub='people';renderCurrentTab()">👥 አመራሮች</button>
+      <button class="seg-btn ${STATE.hubSub==='people'?'active':''}" onclick="STATE.hubSub='people';renderCurrentTab()">👥 አመራሮቼ (${(STATE.data.people||[]).length})</button>
+      ${isChair ? `<button class="seg-btn ${STATE.hubSub==='calls'?'active':''}" onclick="STATE.hubSub='calls';renderCurrentTab()">📞 ጥሪ (${cal?cal.due_today_count:0})</button>` : ''}
+      <button class="seg-btn ${STATE.hubSub==='brief'?'active':''}" onclick="STATE.hubSub='brief';renderCurrentTab()">📑 ጽ/ቤት</button>
+      <button class="seg-btn ${STATE.hubSub==='analytics'?'active':''}" onclick="STATE.hubSub='analytics';renderCurrentTab()">📊 ትንታኔ</button>
       ${isChair ? `<button class="seg-btn ${STATE.hubSub==='vault'?'active':''}" onclick="STATE.hubSub='vault';renderCurrentTab()">🔐 ሰብሳቢ</button>` : ''}
     </div>`;
 
-    if (STATE.hubSub === 'brief' && h) {
+    if (STATE.hubSub === 'people') {
+      const ppl = STATE.data.people || [];
+      const mainExec = ppl.filter(p => ['CHAIR', 'DEPUTY', 'SECRETARY'].includes(p.system_role));
+      const subLeaders = ppl.filter(p => !['CHAIR', 'DEPUTY', 'SECRETARY'].includes(p.system_role));
+
+      html += `<div class="card" style="border-top:3px solid var(--primary);">
+        <div class="card-hdr">
+          <div class="card-title">👥 የክፍሌ አመራሮች (ምክትል + ጸሐፊ + 15 የንዑሳን ልጆች)</div>
+          <div class="row-actions">
+            ${isChair ? `<button class="btn btn-primary btn-sm" onclick="openRosterBatchSheet()">⚡ በአንድ ጊዜ አስገባ</button>` : ''}
+            <button class="btn btn-ghost btn-sm" onclick="openPersonSheet()">+ 1 ሰው</button>
+          </div>
+        </div>
+        <div class="item-meta" style="margin-bottom:10px;">የምክትልዎን፣ የጸሐፊዎን እና የ15ቱን የንዑሳን ክፍላት አመራሮች ስም፣ ስልክና ሚስጥር ቁጥር እዚህ በራስዎ ያስገቡና ያስተካክሉ።</div>
+
+        <div class="item-meta" style="font-weight:800;color:var(--primary);margin:8px 0 4px;">🏛️ ዋና ጽ/ቤት (${mainExec.length})</div>
+        ${mainExec.map(p => personCardRow(p, isChair)).join('') || '<p class="item-meta">የለም።</p>'}
+
+        <div class="item-meta" style="font-weight:800;color:var(--primary);margin:14px 0 4px;">📌 የ6ቱ ንዑሳን ክፍላት አመራሮች (${subLeaders.length})</div>
+        ${subLeaders.length ? subLeaders.map(p => personCardRow(p, isChair)).join('') : '<p class="item-meta">ገና አልተመዘገቡም — ከላይ «⚡ በአንድ ጊዜ አስገባ» ይንኩና 15ቱን የንዑሳን ልጆች ከስልካቸው ጋር ይመዝግቡ።</p>'}
+      </div>`;
+    }
+    else if (STATE.hubSub === 'calls' && isChair && cal) {
       html += `<div class="card">
-        <div class="card-hdr"><div class="card-title">☀️ የ30 ሰከንድ የጠዋት ማጠቃለያ</div><button class="btn btn-ok btn-sm" onclick="copyText(STATE.data.secretary_hub.morning_brief_text)">📋 ገልብጥ</button></div>
+        <div class="card-hdr">
+          <div class="card-title">📞 የሰብሳቢ የጥሪ ረድፍ (Call Queue)</div>
+          <span class="pill ${cal.overdue_count?'pill-danger':'pill-ok'}">${cal.due_today_count} ጥሪ • ${cal.total_est_min} ደ</span>
+        </div>
+        <div class="item-meta" style="margin-bottom:10px;">${cal.fits_available_time ? '✅ ከዛሬው ነጻ ጊዜዎ (' + cal.available_min + ' ደ) ጋር ይጣጣማል' : '⚠️ ከነጻ ጊዜዎ ይበልጣል — ቅድሚያ ያላቸውን ብቻ ይደውሉ'}</div>
+        ${cal.queue.length ? cal.queue.map(q => `<div class="item-row">
+          <div class="item-main">
+            <div class="item-title pii">${q.is_overdue?'<span class="pill pill-danger">ያለፈበት</span> ':''}${esc(q.full_name)} <span class="pill pill-info">${esc(deptShortAm(q.dept_id))}</span></div>
+            <div class="item-meta pii">${esc(q.phone)} • ${esc(q.notes || q.role_title)} • ቀነ-ገደብ፦ ${esc(q.due_date)}</div>
+          </div>
+          <div class="row-actions">
+            ${q.phone?`<a class="btn btn-ok btn-sm" href="tel:${esc(q.phone)}">📞</a>`:''}
+            <button class="btn btn-primary btn-sm" onclick="openLogCallSheet('${esc(q.person_id)}','${esc(q.full_name)}','${esc(q.followup_id)}')">📝 መዝግብ</button>
+          </div>
+        </div>`).join('') : '<p class="item-meta">🎉 ዛሬ የሚጠብቅ ያለፈበት የስልክ ጥሪ የለም! ከ«👥 አመራሮቼ» ታብ ለማንኛውም አመራር ደውለው መመዝገብ ይችላሉ።</p>'}
+      </div>
+      <div class="card">
+        <div class="card-hdr"><div class="card-title">📜 የቅርብ ጊዜ የጥሪ መዝገብ (${cal.recent_logs.length})</div></div>
+        ${cal.recent_logs.length ? cal.recent_logs.map(l => `<div class="item-row"><div class="item-main"><div class="item-title pii">${esc(l.person_name)} <span class="pill pill-muted">${l.duration_min} ደ</span></div><div class="item-meta">${esc(l.outcome)} ${l.next_followup_date?'• ቀጣይ፦ '+esc(l.next_followup_date):''}</div></div></div>`).join('') : '<p class="item-meta">የተመዘገበ ጥሪ ገና የለም።</p>'}
+      </div>`;
+    }
+    else if (STATE.hubSub === 'brief' && h) {
+      const canApp = ['CHAIR', 'DEPUTY'].includes(u.system_role);
+      html += `<div class="card">
+        <div class="card-hdr"><div class="card-title">☀️ የጠዋት ማጠቃለያ</div><button class="btn btn-ok btn-sm" onclick="copyText(STATE.data.secretary_hub.morning_brief_text)">📋 ገልብጥ</button></div>
         <div class="pre-box">${esc(h.morning_brief_text)}</div>
         <div class="row-actions">
-          <button class="btn btn-primary btn-sm" onclick="issueDocNo()">📄 የደብዳቤ ቁጥር (#${h.next_doc_seq})</button>
+          <button class="btn btn-primary btn-sm" onclick="issueDocNo()">📄 ደብዳቤ #${h.next_doc_seq}</button>
           <button class="btn btn-ghost btn-sm" onclick="openBroadcastSheet()">📢 ቦት ቅስቀሳ</button>
           <button class="btn btn-ghost btn-sm" onclick="openDownloadSheet()">📥 ቅጽ 8 PDF/Word</button>
         </div>
       </div>
+
       <div class="card">
         <div class="card-hdr"><div class="card-title">📡 የ6ቱ ንዑሳን ሪፖርት ራዳር</div><button class="btn btn-warn btn-sm" onclick="copyText(STATE.data.secretary_hub.reminder_text)">📋 ማስታወሻ</button></div>
-        ${h.compliance.map(c => `<div class="item-row"><span class="item-title">${esc(c.name_am)}</span><span class="pill ${c.submitted?'pill-ok':'pill-danger'}">${c.submitted?c.approval_status:'አልገባም'}</span></div>`).join('')}
+        ${h.compliance.map(c => `<div class="item-row"><span class="item-title">${esc(deptShortAm(c.dept_id))}</span><span class="pill ${c.submitted?'pill-ok':'pill-danger'}">${c.submitted?c.approval_status:'አልገባም'}</span></div>`).join('')}
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><div class="card-title">📥 ማጽደቅ የሚጠብቁ ሪፖርቶች (${h.pending_reports.length})</div><button class="btn btn-ghost btn-sm" onclick="copyText(STATE.data.secretary_hub.compiled_report_text)">📋 ረቂቅ</button></div>
+        ${h.pending_reports.length ? h.pending_reports.map(r => `<div class="item-row"><div class="item-main"><div class="item-title">${esc(deptShortAm(r.dept_id))} • ${esc(r.period_label)}</div><div class="item-meta">${esc(r.accomplishments_am)}</div></div>${canApp?`<div class="row-actions"><button class="btn btn-ok btn-sm" onclick="reviewReport('${esc(r.report_id)}','APPROVED')">✓</button><button class="btn btn-ghost btn-sm" onclick="reviewReport('${esc(r.report_id)}','NEEDS_REVISION')">መልስ</button></div>`:''}</div>`).join('') : '<p class="item-meta">ሁሉም ሪፖርቶች ጸድቀዋል።</p>'}
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><div class="card-title">🗓️ ስብሰባዎችና ቃለ ጉባኤ</div><div class="row-actions"><button class="btn btn-primary btn-sm" onclick="openMeetingCreateSheet()">+ ስብሰባ</button><button class="btn btn-warn btn-sm" onclick="openDirectiveSheet('MAIN')">+ መመሪያ</button></div></div>
+        ${h.recent_meetings.length ? h.recent_meetings.map(m => `<div class="item-row">
+          <div class="item-main"><div class="item-title">${esc(m.title_am)}</div><div class="item-meta">${esc(m.date)} ${esc(m.start_time)} • ${esc(m.status)}</div></div>
+          <button class="btn btn-ghost btn-sm" onclick="openMeetingEditSheet('${esc(m.meeting_id)}')">📝 ቃለ ጉባኤ</button>
+        </div>`).join('') : '<p class="item-meta">የተመዘገበ ስብሰባ የለም።</p>'}
       </div>`;
     }
-    else if (STATE.hubSub === 'reports' && h) {
-      const canApp = ['CHAIR', 'DEPUTY'].includes(u.system_role);
-      html += `<div class="card">
-        <div class="card-hdr"><div class="card-title">📥 ማጽደቅ የሚጠብቁ ሪፖርቶች (${h.pending_reports.length})</div></div>
-        ${h.pending_reports.length ? h.pending_reports.map(r => `<div class="item-row"><div class="item-main"><div class="item-title">${esc(deptNameById(r.dept_id))} • ${esc(r.period_label)}</div><div class="item-meta">${esc(r.accomplishments_am)}</div></div>${canApp?`<div class="row-actions"><button class="btn btn-ok btn-sm" onclick="reviewReport('${esc(r.report_id)}','APPROVED')">✓</button><button class="btn btn-ghost btn-sm" onclick="reviewReport('${esc(r.report_id)}','NEEDS_REVISION')">መልስ</button></div>`:''}</div>`).join('') : '<p class="item-meta">ሁሉም ጸድቀዋል።</p>'}
+    else if (STATE.hubSub === 'analytics' && an) {
+      html += `<div class="h-strip">
+        <div class="stat-tile"><div class="stat-lbl">ተግባር ክንውን</div><div class="stat-val" style="color:var(--emerald);">${an.task_completion_pct}%</div><div class="stat-lbl">${an.tasks_done}/${an.tasks_total}</div></div>
+        <div class="stat-tile"><div class="stat-lbl">ያለፈባቸው</div><div class="stat-val" style="color:${an.tasks_overdue?'var(--danger)':'var(--emerald)'};">${an.tasks_overdue}</div><div class="stat-lbl">ትኩረት የሚሹ</div></div>
+        <div class="stat-tile"><div class="stat-lbl">የውሳኔ አፈጻጸም</div><div class="stat-val" style="color:var(--primary);">${an.decision_closure_pct}%</div><div class="stat-lbl">${an.decisions_done}/${an.decisions_total}</div></div>
+        ${an.call_stats ? `<div class="stat-tile"><div class="stat-lbl">የ7 ቀን ጥሪ</div><div class="stat-val">${an.call_stats.calls_last_7d}</div><div class="stat-lbl">${an.call_stats.minutes_last_7d} ደቂቃ</div></div>` : ''}
       </div>
       <div class="card">
-        <div class="card-hdr"><div class="card-title">📑 የተጠቃለለ ሳምንታዊ ሪፖርት ረቂቅ</div><button class="btn btn-primary btn-sm" onclick="copyText(STATE.data.secretary_hub.compiled_report_text)">📋 ገልብጥ</button></div>
-        <div class="pre-box">${esc(h.compiled_report_text)}</div>
-      </div>`;
-    }
-    else if (STATE.hubSub === 'meetings' && h) {
-      html += `<div class="card">
-        <div class="card-hdr"><div class="card-title">🗓️ ስብሰባዎችና የስብሰባ መመሪያዎች</div><div class="row-actions"><button class="btn btn-primary btn-sm" onclick="openMeetingCreateSheet()">+ ስብሰባ</button><button class="btn btn-warn btn-sm" onclick="openDirectiveSheet('MAIN')">+ መመሪያ</button></div></div>
-        ${h.recent_meetings.map(m => `<div class="item-row"><div class="item-main"><div class="item-title">${esc(m.title_am)}</div><div class="item-meta">${esc(m.date)} ${esc(m.start_time)} • ${esc(m.status)}</div></div></div>`).join('') || '<p class="item-meta">የተመዘገበ ስብሰባ የለም።</p>'}
-      </div>`;
-    }
-    else if (STATE.hubSub === 'people') {
-      const ppl = STATE.data.people || [];
-      html += `<div class="card">
-        <div class="card-hdr"><div class="card-title">👥 የክፍሉ አመራሮች (${ppl.length})</div><button class="btn btn-primary btn-sm" onclick="openPersonSheet()">+ አመራር</button></div>
-        ${ppl.map(p => `<div class="item-row"><div class="item-main"><div class="item-title pii">${esc(p.full_name)} <span class="pill pill-info">${esc(p.role_label_am)}</span></div><div class="item-meta pii">${esc(p.phone)} • ${esc(p.role_title || deptNameById(p.dept_id))}</div></div>${p.phone?`<a class="btn btn-ok btn-sm" href="tel:${esc(p.phone)}">📞</a>`:''}</div>`).join('')}
+        <div class="card-hdr"><div class="card-title">📊 የ6ቱ ንዑሳን የአፈጻጸም ንጽጽር</div></div>
+        ${(an.dept_breakdown || []).map(db => `<div style="margin-bottom:11px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;"><strong>${esc(deptShortAm(db.dept_id))}</strong><span>${db.tasks_done}/${db.tasks_total} (${db.task_pct}%)</span></div>
+          <div class="pbar-wrap"><div class="pbar-fill" style="width:${db.task_pct}%"></div></div>
+        </div>`).join('')}
+      </div>
+      <div class="card">
+        <div class="card-hdr"><div class="card-title">📑 የሩብ ዓመት ሪፖርት ረቂቅ</div><button class="btn btn-primary btn-sm" onclick="copyText(STATE.data.analytics.quarterly_draft_text)">📋 ገልብጥ</button></div>
+        <div class="pre-box">${esc(an.quarterly_draft_text)}</div>
       </div>`;
     }
     else if (STATE.hubSub === 'vault' && isChair) {
       const adm = STATE.data.admin_settings;
       const tr = adm ? adm.triggers : { total_project_triggers: 0, quota_limit: 20 };
+      const st = adm ? adm.settings : {};
       html += `<div class="card">
         <div class="card-hdr"><div class="card-title">🔐 የሰብሳቢ ብቻ መቆጣጠሪያ</div><span class="pill pill-ok">Triggers ${tr.total_project_triggers}/${tr.quota_limit}</span></div>
         <div class="grid-2">
+          <button class="btn btn-primary" onclick="openIntegrationSheet(false)">🔗 Master Student / ቦት ትስስር</button>
           <button class="btn btn-primary" onclick="openEncourageSheet()">💌 የብርታት ባነር ላክ</button>
           <button class="btn ${STATE.data.dashboard.exam_mode?'btn-warn':'btn-ghost'}" onclick="toggleExamMode(${!STATE.data.dashboard.exam_mode})">📚 የፈተና ሞድ፦ ${STATE.data.dashboard.exam_mode?'በርቷል':'ጠፍቷል'}</button>
           <button class="btn btn-ok" onclick="manageTriggers('install')">▶ 2 Triggers አብራ</button>
           <button class="btn btn-ghost" onclick="runBackup('drive')">☁️ Drive ባካፕ ያዝ</button>
           <button class="btn btn-ghost" onclick="runBackup('json')">⬇️ JSON ርክክብ (Handover)</button>
-          <button class="btn btn-primary" onclick="openIntegrationSheet()">🔗 Master Student / ቦት ትስስር</button>
           <button class="btn btn-ghost" onclick="runHealthAudit()">🩺 18 ሽቶችን ፈትሽ</button>
+          <button class="btn btn-ghost" onclick="openSettingsSheet('${esc(st.DAILY_AVAILABLE_MIN||180)}','${esc(st.CARE_RADAR_DAYS||14)}')">⚙️ የፕላነር ቅንብር</button>
         </div>
         <div id="healthBox" style="margin-top:10px;"></div>
       </div>`;
     }
     return html;
+  }
+
+  function personCardRow(p, isChair) {
+    return `<div class="item-row">
+      <div class="item-main">
+        <div class="item-title pii">${esc(p.full_name)} <span class="pill pill-info">${esc(p.role_label_am)}</span></div>
+        <div class="item-meta pii">${esc(p.phone || 'ስልክ የለም')} • ${esc(deptShortAm(p.dept_id))}${p.role_title ? ' • ' + esc(p.role_title) : ''}</div>
+      </div>
+      <div class="row-actions">
+        ${p.phone ? `<a class="btn btn-ok btn-sm" href="tel:${esc(p.phone)}">📞</a>` : ''}
+        ${isChair ? `<button class="btn btn-ghost btn-sm" onclick="openLogCallSheet('${esc(p.person_id)}','${esc(p.full_name)}','')" title="ጥሪ መዝግብ">📝</button>` : ''}
+        ${isChair ? `<button class="btn btn-ghost btn-sm" onclick="openPersonSheet('${esc(p.person_id)}')" title="አርም">✏️</button>` : ''}
+      </div>
+    </div>`;
   }
 
   /* ==================== HAMBURGER DRAWER ==================== */
@@ -1502,9 +1712,9 @@
     document.getElementById('drawerPanel').innerHTML = `
       <div style="padding-bottom:14px;border-bottom:1px solid var(--border);margin-bottom:14px;">
         <div class="item-title" style="font-size:16px;">${esc(u.full_name)}</div>
-        <div class="item-meta">${esc(u.role_label_am)} • ${esc(deptNameById(u.dept_id))}</div>
+        <div class="item-meta">${esc(u.role_label_am)} • ${esc(deptShortAm(u.dept_id))}</div>
       </div>
-      <div class="field"><label>🎨 የአፑ ቀለም ገጽታ (3 አማራጮች)</label>
+      <div class="field"><label>🎨 የአፑ ቀለም ገጽታ</label>
         <div class="pill-row">
           <button class="fpill ${t==='midnight'?'active':''}" onclick="setTheme('midnight');renderDrawer()">መቅደስ ሌሊት</button>
           <button class="fpill ${t==='parchment'?'active':''}" onclick="setTheme('parchment');renderDrawer()">ብራና</button>
@@ -1526,16 +1736,118 @@
     if (p && p.trim().length >= 4) { localStorage.setItem('los_pin', p.trim()); showToast('PIN ተቀይሯል!'); }
   }
 
-  /* ==================== SLIDE-UP BOTTOM SHEETS (ALL FORMS LIVE HERE!) ==================== */
+  /* ==================== SLIDE-UP BOTTOM SHEETS ==================== */
   function openQuickActionSheet() {
     const isExec = ['CHAIR', 'DEPUTY', 'SECRETARY'].includes(STATE.data.user.system_role);
     openSheet('⚡ ፈጣን መጨመሪያ', `<div style="display:flex;flex-direction:column;gap:9px;">
+      <button class="btn btn-primary btn-block" onclick="openDailyBlockSheet()">⏱️ አዲስ የዛሬ ፕላነር ብሎክ</button>
       <button class="btn btn-primary btn-block" onclick="openTaskSheet()">➕ አዲስ ተግባር / የዕለቱ ሥራ</button>
       <button class="btn btn-ok btn-block" onclick="openPulseSheet()">⚡ የ15 ሰከንድ ሳምንታዊ ሪፖርት</button>
       ${isExec ? `<button class="btn btn-warn btn-block" onclick="openDirectiveSheet('MAIN')">📢 በስብሰባ የተሰጠ መመሪያ</button>` : ''}
       <button class="btn btn-ghost btn-block" onclick="openPlanSheet()">📋 አዲስ ዋና ዕቅድ</button>
       <button class="btn btn-ghost btn-block" onclick="openHandoffSheet()">🔒 ሚስጥራዊ ቅብብሎሽ</button>
     </div>`);
+  }
+
+  /* ---------- CHAIR 17-LEADERS BATCH ROSTER BUILDER ---------- */
+  function openRosterBatchSheet() {
+    const slots = [
+      { dept: 'MAIN', role: 'DEPUTY', label: 'ምክትል ሰብሳቢ (ዋና ጽ/ቤት)' },
+      { dept: 'MAIN', role: 'SECRETARY', label: 'ዋና ጸሐፊ (ዋና ጽ/ቤት)' },
+      { dept: 'DEP-01', role: 'SUB_HEAD', label: '1. እንክብካቤ — ሰብሳቢ' },
+      { dept: 'DEP-01', role: 'SUB_DEPUTY', label: '1. እንክብካቤ — ምክትል' },
+      { dept: 'DEP-01', role: 'SUB_SECRETARY', label: '1. እንክብካቤ — ጸሐፊ' },
+      { dept: 'DEP-02', role: 'SUB_HEAD', label: '2. ምክክር — ሰብሳቢ' },
+      { dept: 'DEP-02', role: 'SUB_DEPUTY', label: '2. ምክክር — ምክትል' },
+      { dept: 'DEP-02', role: 'SUB_SECRETARY', label: '2. ምክክር — ጸሐፊ' },
+      { dept: 'DEP-03', role: 'SUB_HEAD', label: '3. ንስሐ አባት — ሰብሳቢ' },
+      { dept: 'DEP-03', role: 'SUB_DEPUTY', label: '3. ንስሐ አባት — ምክትል' },
+      { dept: 'DEP-03', role: 'SUB_SECRETARY', label: '3. ንስሐ አባት — ጸሐፊ' },
+      { dept: 'DEP-04', role: 'SUB_HEAD', label: '4. ስልጠና — ሰብሳቢ' },
+      { dept: 'DEP-04', role: 'SUB_DEPUTY', label: '4. ስልጠና — ምክትል' },
+      { dept: 'DEP-04', role: 'SUB_SECRETARY', label: '4. ስልጠና — ጸሐፊ' },
+      { dept: 'DEP-05', role: 'SUB_HEAD', label: '5. መረጃ — ሰብሳቢ' },
+      { dept: 'DEP-05', role: 'SUB_DEPUTY', label: '5. መረጃ — ምክትል' },
+      { dept: 'DEP-05', role: 'SUB_SECRETARY', label: '5. መረጃ — ጸሐፊ' },
+      { dept: 'DEP-06', role: 'SUB_HEAD', label: '6. ዕቅበተ እምነት — ሰብሳቢ' },
+      { dept: 'DEP-06', role: 'SUB_DEPUTY', label: '6. ዕቅበተ እምነት — ምክትል' },
+      { dept: 'DEP-06', role: 'SUB_SECRETARY', label: '6. ዕቅበተ እምነት — ጸሐፊ' }
+    ];
+    const ppl = STATE.data.people || [];
+    openSheet('⚡ የአመራሮች (ምክትል + ጸሐፊ + ንዑሳን) መመዝገቢያ', `<p class="item-meta" style="margin-bottom:10px;">ያሉትን ብቻ ይሙሉ (ባዶ የተተዉ አይመዘገቡም)። ለሁሉም መነሻ ሚስጥር ቁጥር ከታች መስጠት ይችላሉ፤ በኋላ እራሳቸው ይቀይሩታል።</p>
+    <form onsubmit="submitRosterBatch(event)">
+      <div class="field"><label>ለአዲስ አመራሮች መነሻ ሚስጥር ቁጥር (ቢያንስ 6)</label><input id="rbDefPass" value="123456" minlength="6" required></div>
+      ${slots.map((s, idx) => {
+        const cur = ppl.find(p => p.dept_id === s.dept && p.system_role === s.role);
+        return `<div class="roster-row" data-dept="${s.dept}" data-role="${s.role}" data-title="${esc(s.label)}">
+          <div style="grid-column:1/-1;font-size:11.5px;font-weight:800;color:var(--primary);">${esc(s.label)}</div>
+          <input class="rb-name" placeholder="ሙሉ ስም" value="${cur?esc(cur.full_name):''}" style="padding:7px 9px;font-size:12px;">
+          <input class="rb-phone" placeholder="09XXXXXXXX" value="${cur?esc(cur.phone):''}" style="padding:7px 9px;font-size:12px;">
+        </div>`;
+      }).join('')}
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:6px;">💾 የተሞሉትን አመራሮች በሙሉ መዝግብ</button>
+    </form>`);
+  }
+
+  function submitRosterBatch(e) {
+    e.preventDefault();
+    const defPass = document.getElementById('rbDefPass').value.trim();
+    const rows = Array.from(document.querySelectorAll('.roster-row'));
+    const items = [];
+    rows.forEach(r => {
+      const name = r.querySelector('.rb-name').value.trim();
+      const phone = r.querySelector('.rb-phone').value.trim();
+      if (name && phone) {
+        items.push({
+          full_name: name, phone: phone, dept_id: r.dataset.dept,
+          system_role: r.dataset.role, role_title: r.dataset.title, new_passcode: defPass
+        });
+      }
+    });
+    if (!items.length) { showToast('ቢያንስ የአንድ ሰው ስምና ስልክ ያስገቡ።', true); return; }
+    closeSheet();
+    runApi('apiBulkSaveLeaders', [STATE.token, items], res => { showToast(res.message); refreshAll(); });
+  }
+
+  function openPersonSheet(personId) {
+    const p = personId ? (STATE.data.people || []).find(x => x.person_id === personId) : null;
+    const depts = STATE.data.departments || [];
+    const isChair = STATE.data.user.system_role === 'CHAIR';
+    openSheet(p ? '✏️ አመራር አርም' : '👤 አዲስ አመራር መመዝገቢያ', `<form onsubmit="submitPersonForm(event,'${p?esc(p.person_id):''}')">
+      <div class="grid-2"><div class="field"><label>ሙሉ ስም</label><input id="psName" required value="${p?esc(p.full_name):''}"></div><div class="field"><label>ስልክ</label><input id="psPhone" required value="${p?esc(p.phone):''}" placeholder="09XXXXXXXX"></div></div>
+      <div class="grid-2"><div class="field"><label>ክፍል</label><select id="psDept"><option value="MAIN" ${(!p||p.dept_id==='MAIN')?'selected':''}>ዋና ጽ/ቤት</option>${depts.map(d=>`<option value="${esc(d.dept_id)}" ${p&&p.dept_id===d.dept_id?'selected':''}>${esc(deptShortAm(d.dept_id))}</option>`).join('')}</select></div><div class="field"><label>ኃላፊነት</label><input id="psTitle" value="${p?esc(p.role_title):''}" placeholder="ሰብሳቢ / ጸሐፊ..."></div></div>
+      ${isChair ? `<div class="grid-2"><div class="field"><label>ሚና (RBAC)</label><select id="psRole">${[['SUB_HEAD','የንዑስ ክፍል ሰብሳቢ'],['SUB_DEPUTY','የንዑስ ክፍል ምክትል'],['SUB_SECRETARY','የንዑስ ክፍል ጸሐፊ'],['DEPUTY','ምክትል ሰብሳቢ'],['SECRETARY','ዋና ጸሐፊ'],['CHAIR','ዋና ሰብሳቢ'],['MEMBER','አባል']].map(([k,l])=>`<option value="${k}" ${(p?p.system_role:'SUB_HEAD')===k?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label>${p?'አዲስ ሚስጥር ቁጥር (አማራጭ)':'ሚስጥር ቁጥር (ቢያንስ 6)'}</label><input id="psPass" type="password" placeholder="${p?'ለመቀየር ብቻ':'ቢያንስ 6'}"></div></div>` : ''}
+      <button type="submit" class="btn btn-primary btn-block">💾 አስቀምጥ</button>
+    </form>`);
+  }
+  function submitPersonForm(e, id) {
+    e.preventDefault(); closeSheet();
+    runApi('apiSavePerson', [STATE.token, {
+      person_id: id, full_name: document.getElementById('psName').value, phone: document.getElementById('psPhone').value,
+      dept_id: document.getElementById('psDept').value, role_title: document.getElementById('psTitle').value,
+      system_role: document.getElementById('psRole') ? document.getElementById('psRole').value : 'MEMBER',
+      new_passcode: document.getElementById('psPass') ? document.getElementById('psPass').value : ''
+    }], () => { showToast('ተመዝግቧል!'); refreshAll(); });
+  }
+
+  function openLogCallSheet(personId, fullName, followupId) {
+    openSheet('📝 የጥሪ ውጤት መዝግብ — ' + fullName, `<form onsubmit="submitLogCall(event,'${esc(personId)}','${esc(followupId||'')}')">
+      <div class="field"><label>የጥሪው ዓላማ</label><input id="lcPurp" value="የአገልግሎት ክትትልና ማበረታቻ"></div>
+      <div class="field"><label>ውጤት / የተነጋገርነው</label><textarea id="lcOut" required placeholder="በአጭሩ..."></textarea></div>
+      <div class="grid-2">
+        <div class="field"><label>ቆይታ (ደቂቃ)</label><input id="lcDur" type="number" value="5" min="1"></div>
+        <div class="field"><label>ቀጣይ መደወያ ቀን (አማራጭ)</label><input id="lcNext" type="date"></div>
+      </div>
+      <button type="submit" class="btn btn-ok btn-block">💾 ጥሪውን መዝግብ</button>
+    </form>`);
+  }
+  function submitLogCall(e, personId, followupId) {
+    e.preventDefault(); closeSheet();
+    runApi('apiLogCall', [STATE.token, {
+      person_id: personId, followup_id: followupId, purpose: document.getElementById('lcPurp').value,
+      outcome: document.getElementById('lcOut').value, duration_min: document.getElementById('lcDur').value,
+      next_followup_date: document.getElementById('lcNext').value
+    }], () => { showToast('የጥሪው ውጤት ተመዝግቧል!'); refreshAll(); }, null, true);
   }
 
   function openTaskSheet(taskId, presetPlanId, presetDeptId) {
@@ -1548,9 +1860,9 @@
 
     openSheet(t ? '✏️ ተግባር አርም' : '➕ አዲስ ተግባር', `<form onsubmit="submitTaskForm(event,'${t?esc(t.task_id):''}')">
       <div class="field"><label>ርዕስ</label><input id="fTitle" required value="${t?esc(t.title_am):''}" placeholder="የተግባሩ ርዕስ..."></div>
-      <div class="field"><label>ዋና ዕቅድ</label><select id="fPlan"><option value="">— ነጻ ተግባር —</option>${plans.map(pl=>`<option value="${esc(pl.plan_id)}" ${(t?t.plan_id:presetPlanId)===pl.plan_id?'selected':''}>[${esc(pl.dept_id)}] ${esc(pl.title_am)}</option>`).join('')}</select></div>
+      <div class="field"><label>ዋና ዕቅድ</label><select id="fPlan"><option value="">— ነጻ ተግባር —</option>${plans.map(pl=>`<option value="${esc(pl.plan_id)}" ${(t?t.plan_id:presetPlanId)===pl.plan_id?'selected':''}>[${esc(deptShortAm(pl.dept_id))}] ${esc(pl.title_am)}</option>`).join('')}</select></div>
       <div class="grid-2">
-        <div class="field"><label>ክፍል</label><select id="fDept">${isExec ? '<option value="MAIN">ዋና ጽ/ቤት</option>' + depts.map(d=>`<option value="${esc(d.dept_id)}" ${defDept===d.dept_id?'selected':''}>${esc(d.name_am)}</option>`).join('') : `<option value="${esc(STATE.data.user.dept_id)}">${esc(deptNameById(STATE.data.user.dept_id))}</option>`}</select></div>
+        <div class="field"><label>ክፍል</label><select id="fDept">${isExec ? '<option value="MAIN">ዋና ጽ/ቤት</option>' + depts.map(d=>`<option value="${esc(d.dept_id)}" ${defDept===d.dept_id?'selected':''}>${esc(deptShortAm(d.dept_id))}</option>`).join('') : `<option value="${esc(STATE.data.user.dept_id)}">${esc(deptShortAm(STATE.data.user.dept_id))}</option>`}</select></div>
         <div class="field"><label>ሁኔታ</label><select id="fStatus"><option value="OPEN" ${(!t||t.status==='OPEN')?'selected':''}>የሚጀመር</option><option value="IN_PROGRESS" ${t&&t.status==='IN_PROGRESS'?'selected':''}>በሂደት</option><option value="DONE" ${t&&t.status==='DONE'?'selected':''}>ተጠናቋል</option></select></div>
       </div>
       <div class="grid-2">
@@ -1566,22 +1878,15 @@
   }
 
   function submitTaskForm(e, id) {
-    e.preventDefault();
-    const payload = {
+    e.preventDefault(); closeSheet();
+    runApi(id ? 'apiUpdateTask' : 'apiQuickAddTask', [STATE.token, {
       task_id: id, title_am: document.getElementById('fTitle').value, plan_id: document.getElementById('fPlan').value,
       dept_id: document.getElementById('fDept').value, status: document.getElementById('fStatus').value,
       priority: document.getElementById('fPrio').value, due_date: document.getElementById('fDue').value,
       owner_id: document.getElementById('fOwner').value, est_minutes: 45
-    };
-    closeSheet();
-    runApi(id ? 'apiUpdateTask' : 'apiQuickAddTask', [STATE.token, payload], () => { showToast('ተቀምጧል!'); refreshAll(); }, null, true);
+    }], () => { showToast('ተቀምጧል!'); refreshAll(); }, null, true);
   }
-
-  function deleteTask(id) {
-    if (!confirm('ተግባሩ ይጥፋ?')) return;
-    closeSheet();
-    runApi('apiDeleteTask', [STATE.token, id], () => { showToast('ጠፍቷል።'); refreshAll(); });
-  }
+  function deleteTask(id) { if (!confirm('ተግባሩ ይጥፋ?')) return; closeSheet(); runApi('apiDeleteTask', [STATE.token, id], () => { showToast('ጠፍቷል።'); refreshAll(); }); }
 
   function openPlanSheet(planId) {
     const pl = planId ? (STATE.data.plans || []).find(x => x.plan_id === planId) : null;
@@ -1591,7 +1896,7 @@
       <div class="field"><label>የዕቅዱ ርዕስ</label><input id="pTitle" required value="${pl?esc(pl.title_am):''}"></div>
       <div class="field"><label>የሚጠበቅ ውጤት</label><textarea id="pOut" required>${pl?esc(pl.expected_outcome):''}</textarea></div>
       <div class="grid-2">
-        <div class="field"><label>ክፍል</label><select id="pDept">${isExec ? '<option value="MAIN">ዋና ጽ/ቤት</option>' + depts.map(d=>`<option value="${esc(d.dept_id)}" ${pl&&pl.dept_id===d.dept_id?'selected':''}>${esc(d.name_am)}</option>`).join('') : `<option value="${esc(STATE.data.user.dept_id)}">${esc(deptNameById(STATE.data.user.dept_id))}</option>`}</select></div>
+        <div class="field"><label>ክፍል</label><select id="pDept">${isExec ? '<option value="MAIN">ዋና ጽ/ቤት</option>' + depts.map(d=>`<option value="${esc(d.dept_id)}" ${pl&&pl.dept_id===d.dept_id?'selected':''}>${esc(deptShortAm(d.dept_id))}</option>`).join('') : `<option value="${esc(STATE.data.user.dept_id)}">${esc(deptShortAm(STATE.data.user.dept_id))}</option>`}</select></div>
         <div class="field"><label>መጠናቀቂያ ቀን</label><input id="pDue" type="date" value="${esc(pl?String(pl.due_date||'').slice(0,10):STATE.data.dashboard.today_date)}"></div>
       </div>
       <div class="row-actions">
@@ -1600,18 +1905,45 @@
       </div>
     </form>`);
   }
-
   function submitPlanForm(e, id) {
-    e.preventDefault();
-    const payload = { plan_id: id, title_am: document.getElementById('pTitle').value, expected_outcome: document.getElementById('pOut').value, dept_id: document.getElementById('pDept').value, due_date: document.getElementById('pDue').value, horizon: 'ANNUAL' };
-    closeSheet();
-    runApi(id ? 'apiUpdatePlan' : 'apiCreatePlan', [STATE.token, payload], () => { showToast('ዕቅዱ ተቀምጧል!'); refreshAll(); }, null, true);
+    e.preventDefault(); closeSheet();
+    runApi(id ? 'apiUpdatePlan' : 'apiCreatePlan', [STATE.token, {
+      plan_id: id, title_am: document.getElementById('pTitle').value, expected_outcome: document.getElementById('pOut').value,
+      dept_id: document.getElementById('pDept').value, due_date: document.getElementById('pDue').value, horizon: 'ANNUAL'
+    }], () => { showToast('ዕቅዱ ተቀምጧል!'); refreshAll(); }, null, true);
   }
+  function deletePlan(id) { if (!confirm('ዕቅዱ ይጥፋ?')) return; closeSheet(); runApi('apiDeletePlan', [STATE.token, id], () => { showToast('ጠፍቷል።'); refreshAll(); }); }
 
-  function deletePlan(id) {
-    if (!confirm('ዕቅዱ ይጥፋ?')) return;
-    closeSheet();
-    runApi('apiDeletePlan', [STATE.token, id], () => { showToast('ጠፍቷል።'); refreshAll(); });
+  function openDailyBlockSheet(presetDate) {
+    const dStr = presetDate || (STATE.data.planner && STATE.data.planner.selected_date) || STATE.data.dashboard.today_date;
+    openSheet('⏱️ አዲስ የፕላነር የጊዜ ብሎክ', `<form onsubmit="submitDailyBlock(event,'${esc(dStr)}')">
+      <div class="field"><label>ርዕስ (ምን ይሠራል?)</label><input id="dbT" required placeholder="ለምሳሌ፦ ከ6ቱ ንዑሳን ጋር ክትትል"></div>
+      <div class="grid-2"><div class="field"><label>መጀመሪያ</label><input id="dbS" type="time" value="09:00" required></div><div class="field"><label>መጨረሻ</label><input id="dbE" type="time" value="10:00" required></div></div>
+      <div class="field" style="display:flex;align-items:center;gap:8px;"><input id="dbFix" type="checkbox" style="width:auto;"><label for="dbFix" style="margin:0;">🔒 ቋሚ ቀጠሮ / ትምህርት (የማይንቀሳቀስ)</label></div>
+      <button type="submit" class="btn btn-primary btn-block">⏱️ ወደ ሰሌዳ አስገባ</button>
+    </form>`);
+  }
+  function submitDailyBlock(e, dStr) {
+    e.preventDefault(); closeSheet();
+    runApi('apiAddDailyBlock', [STATE.token, {
+      date: dStr, title_am: document.getElementById('dbT').value,
+      start_time: document.getElementById('dbS').value, end_time: document.getElementById('dbE').value,
+      is_fixed: document.getElementById('dbFix').checked
+    }], () => { showToast('የጊዜ ብሎኩ ተመዝግቧል!'); loadPlannerDate(dStr); });
+  }
+  function loadPlannerDate(dStr) {
+    runApi('apiGetPlannerOverview', [STATE.token, dStr], ov => {
+      STATE.data.planner = ov;
+      renderCurrentTab();
+    });
+  }
+  function submitWeeklyPlanForm(e) {
+    e.preventDefault();
+    runApi('apiSaveWeeklyPlan', [STATE.token, {
+      p1: document.getElementById('wp1').value, p2: document.getElementById('wp2').value, p3: document.getElementById('wp3').value,
+      available_minutes: document.getElementById('wpMin').value, review_score: document.getElementById('wpScore').value,
+      lessons_am: document.getElementById('wpLes').value
+    }], () => { showToast('የሳምንቱ ፕላንና ግምገማ ተቀምጧል!'); refreshAll(); });
   }
 
   function openPulseSheet() {
@@ -1620,7 +1952,7 @@
     const depts = STATE.data.departments || [];
     const doneTasks = (STATE.data.tasks || []).filter(t => t.status === 'DONE').slice(0, 4).map(t => t.title_am).join('፤ ');
     openSheet('⚡ የ15 ሰከንድ ሳምንታዊ ሪፖርት', `<form onsubmit="submitPulseForm(event)">
-      ${isExec ? `<div class="field"><label>ንዑስ ክፍል</label><select id="plDept">${depts.map(d=>`<option value="${esc(d.dept_id)}">${esc(d.name_am)}</option>`).join('')}</select></div>` : ''}
+      ${isExec ? `<div class="field"><label>ንዑስ ክፍል</label><select id="plDept">${depts.map(d=>`<option value="${esc(d.dept_id)}">${esc(deptShortAm(d.dept_id))}</option>`).join('')}</select></div>` : ''}
       <div class="pill-row">
         <button type="button" class="fpill" onclick="addPulseChip('ጉባኤ ተካሄደ ✓')">+ ጉባኤ ተካሄደ</button>
         <button type="button" class="fpill" onclick="addPulseChip('ኬዝ ተፈታ ✓')">+ ኬዝ ተፈታ</button>
@@ -1632,10 +1964,7 @@
       <button type="submit" class="btn btn-ok btn-block">🚀 ለዋና ጸሐፊ ላክ</button>
     </form>`);
   }
-  function addPulseChip(txt) {
-    const ta = document.getElementById('plAcc');
-    ta.value = (ta.value ? ta.value + ' • ' : '') + txt;
-  }
+  function addPulseChip(txt) { const ta = document.getElementById('plAcc'); ta.value = (ta.value ? ta.value + ' • ' : '') + txt; }
   function submitPulseForm(e) {
     e.preventDefault();
     const deptId = document.getElementById('plDept') ? document.getElementById('plDept').value : STATE.data.user.dept_id;
@@ -1649,7 +1978,7 @@
   function openBlockSheet(blockId) {
     const b = blockId ? (STATE.data.blocks_nolawi || []).find(x => x.block_id === blockId) : null;
     openSheet(b ? '🏢 ብሎክ / ክልል አርም' : '➕ አዲስ ብሎክ / ካምፓስ ክልል', `<form onsubmit="submitBlockForm(event,'${b?esc(b.block_id):''}')">
-      <div class="field"><label>የብሎኩ ወይም የክልሉ ስም</label><input id="bLbl" required value="${b?esc(b.label_am):''}" placeholder="ለምሳሌ፦ ብሎክ 217–218 / ጉብሬ ጤና"></div>
+      <div class="field"><label>የብሎኩ ወይም የክልሉ ስም</label><input id="bLbl" required value="${b?esc(b.label_am):''}" placeholder="ለምሳሌ፦ ብሎክ 217–218 / ጉብሬ"></div>
       <div class="grid-2">
         <div class="field"><label>ካምፓስ</label><select id="bZone"><option value="ዋና ግቢ" ${(!b||b.campus_zone==='ዋና ግቢ')?'selected':''}>ዋና ግቢ</option><option value="ጉብሬ" ${b&&b.campus_zone==='ጉብሬ'?'selected':''}>ጉብሬ</option><option value="ሌላ" ${b&&b.campus_zone==='ሌላ'?'selected':''}>ሌላ</option></select></div>
         <div class="field"><label>ጾታ</label><select id="bGen"><option value="ወንድ" ${(!b||b.gender_type==='ወንድ')?'selected':''}>ወንድ</option><option value="ሴት" ${b&&b.gender_type==='ሴት'?'selected':''}>ሴት</option><option value="ቅይጥ" ${b&&b.gender_type==='ቅይጥ'?'selected':''}>ቅይጥ</option></select></div>
@@ -1664,40 +1993,30 @@
     </form>`);
   }
   function submitBlockForm(e, id) {
-    e.preventDefault();
-    closeSheet();
+    e.preventDefault(); closeSheet();
     runApi('apiSaveBlockNolawi', [STATE.token, {
       block_id: id, label_am: document.getElementById('bLbl').value, campus_zone: document.getElementById('bZone').value,
       gender_type: document.getElementById('bGen').value, rep_name: document.getElementById('bRep').value,
       rep_phone: document.getElementById('bPh').value, nolawi_reported: document.getElementById('bNol').checked
     }], () => { showToast('የብሎክ መረጃው ተዘምኗል!'); refreshAll(); }, null, true);
   }
-  function syncNolawiNow() {
-    runApi('apiSyncNolawi', [STATE.token], res => { showToast(res.message); refreshAll(); });
-  }
+  function syncNolawiNow() { runApi('apiSyncNolawi', [STATE.token], res => { showToast(res.message); refreshAll(); }); }
 
   function openFatherSheet(fatherId) {
     const f = fatherId ? (STATE.data.confession_fathers || []).find(x => x.father_id === fatherId) : null;
     openSheet(f ? '✝️ የንስሐ አባት መረጃ አርም' : '➕ አዲስ የንስሐ አባት', `<form onsubmit="submitFatherForm(event,'${f?esc(f.father_id):''}')">
       <div class="field"><label>የንስሐ አባቱ ስም</label><input id="fnName" required value="${f?esc(f.father_name):''}" placeholder="ቀሲስ ..."></div>
-      <div class="field"><label>3ቱ ተማሪ ተወካዮች (ሰብሳቢ፣ ምክትል፣ ጸሐፊ)</label><input id="fnReps" value="${f?esc(f.rep_names):''}"></div>
-      <div class="grid-2">
-        <div class="field"><label>ጠቅላላ ልጆች</label><input id="fnKids" type="number" value="${f?f.total_children:175}"></div>
-        <div class="field"><label>የቤተሰቦች ብዛት</label><input id="fnFams" type="number" value="${f?f.families_count:15}"></div>
-      </div>
-      <div class="grid-2">
-        <div class="field"><label>ንስሐ የገቡ (ጠቅላላ ቁጥር)</label><input id="fnConf" type="number" value="${f?f.confessed_count:0}"></div>
-        <div class="field"><label>ቅዱስ ቁርባን የቀረቡ (ቁጥር)</label><input id="fnComm" type="number" value="${f?f.communion_count:0}"></div>
-      </div>
-      <div class="field"><label>መጨረሻ የተሰጠ ወርሐዊ ጉባኤ ቀን</label><input id="fnGub" type="date" value="${f?esc(String(f.last_gubae_date||'').slice(0,10)):''}"></div>
-      <div class="field" style="display:flex;align-items:center;gap:8px;"><input id="fnOk" type="checkbox" style="width:auto;" ${f&&(f.family_followup_ok===true||String(f.family_followup_ok).toUpperCase()==='TRUE')?'checked':''}><label for="fnOk" style="margin:0;">የቤተሰብ መዋቅር ሳምንታዊ 60 ደቂቃ ክትትል ጤናማ ነው ✓</label></div>
+      <div class="field"><label>3ቱ ተማሪ ተወካዮች</label><input id="fnReps" value="${f?esc(f.rep_names):''}"></div>
+      <div class="grid-2"><div class="field"><label>ጠቅላላ ልጆች</label><input id="fnKids" type="number" value="${f?f.total_children:175}"></div><div class="field"><label>የቤተሰቦች ብዛት</label><input id="fnFams" type="number" value="${f?f.families_count:15}"></div></div>
+      <div class="grid-2"><div class="field"><label>ንስሐ የገቡ (ቁጥር)</label><input id="fnConf" type="number" value="${f?f.confessed_count:0}"></div><div class="field"><label>ቅዱስ ቁርባን (ቁጥር)</label><input id="fnComm" type="number" value="${f?f.communion_count:0}"></div></div>
+      <div class="field"><label>መጨረሻ የተሰጠ ጉባኤ ቀን</label><input id="fnGub" type="date" value="${f?esc(String(f.last_gubae_date||'').slice(0,10)):''}"></div>
+      <div class="field" style="display:flex;align-items:center;gap:8px;"><input id="fnOk" type="checkbox" style="width:auto;" ${f&&(f.family_followup_ok===true||String(f.family_followup_ok).toUpperCase()==='TRUE')?'checked':''}><label for="fnOk" style="margin:0;">የቤተሰብ መዋቅር ክትትል ጤናማ ነው ✓</label></div>
       <button type="submit" class="btn btn-primary btn-block">💾 አስቀምጥ</button>
       ${f ? `<button type="button" class="btn btn-ok btn-block" style="margin-top:8px;" onclick="viewFatherChildren('${esc(f.father_name)}')">👥 የዚህን አባት ልጆች ከMaster Student አሳይ (ስልክ ጋር)</button>` : ''}
     </form>`);
   }
   function submitFatherForm(e, id) {
-    e.preventDefault();
-    closeSheet();
+    e.preventDefault(); closeSheet();
     runApi('apiSaveConfessionFather', [STATE.token, {
       father_id: id, father_name: document.getElementById('fnName').value, rep_names: document.getElementById('fnReps').value,
       total_children: document.getElementById('fnKids').value, families_count: document.getElementById('fnFams').value,
@@ -1707,10 +2026,10 @@
   }
 
   function openCareImportSheet() {
-    openSheet('📥 ከዋናው ሺት የአባላት እንክብካቤን ብቻ ለይና አስገባ', `<p class="item-meta" style="margin-bottom:10px;">ከዋናው Google Sheet (2,476 አባላት) ረድፎችን ገልብጠው ይለጥፉ (በየመስመሩ፦ <code>ስም, ስልክ, ባች, ዲፓርትመንት, ብሎክ, ክፍል</code>)። ሲስተሙ <strong>የአባላት እንክብካቤን ብቻ</strong> ለይቶ ያስገባል (ትምህርት፣ መዝሙር፣ ልማት ወዘተ በራስ-ሰር ይቀነሳሉ)።</p>
+    openSheet('📥 በእጅ የአባላት እንክብካቤ ማስገቢያ', `<p class="item-meta" style="margin-bottom:10px;">በየመስመሩ፦ <code>ስም, ስልክ, ባች, ዲፓርትመንት, ብሎክ, ክፍል</code>። ሲስተሙ የአባላት እንክብካቤን ብቻ ለይቶ ወደ ገጽዎ ያስገባል።</p>
     <form onsubmit="submitCareImport(event)">
-      <div class="field"><textarea id="ciRaw" required style="min-height:130px;" placeholder="አበበ ከበደ, 0911223344, 2ኛ, CS, ብሎክ 202, የአባላት እንክብካቤ&#10;ሰላም ታደሰ, 0922334455, 1ኛ, ሕክምና, ብሎክ 210, የመዝሙር ክፍል"></textarea></div>
-      <button type="submit" class="btn btn-primary btn-block">🔍 የአባላት እንክብካቤን ብቻ ለይና አስገባ</button>
+      <div class="field"><textarea id="ciRaw" required style="min-height:130px;" placeholder="አበበ ከበደ, 0911223344, 2ኛ, CS, ብሎክ 202, የአባላት እንክብካቤ"></textarea></div>
+      <button type="submit" class="btn btn-primary btn-block">🔍 ለይና አስገባ</button>
     </form>`);
   }
   function submitCareImport(e) {
@@ -1723,74 +2042,62 @@
     closeSheet();
     runApi('apiImportCareMembers', [STATE.token, rows], res => { showToast(res.message); refreshAll(); });
   }
+  function assignSingleMember(memberId, subDeptId) {
+    runApi('apiAssignCareMembers', [STATE.token, [memberId], subDeptId], () => {
+      showToast('→ ወደ ' + deptShortAm(subDeptId) + ' ተመድቧል!');
+      refreshAll();
+    });
+  }
   function bulkAssignSelected() {
     const ids = Object.keys(STATE.selectedMemberIds).filter(k => STATE.selectedMemberIds[k]);
     const target = document.getElementById('bulkTargetDept').value;
     if (!ids.length) return;
     runApi('apiAssignCareMembers', [STATE.token, ids, target], res => {
       STATE.selectedMemberIds = {};
-      showToast(res.assigned_count + ' አባላት ወደ ' + deptNameById(target) + ' ተመድበዋል!');
+      showToast(res.assigned_count + ' አባላት ወደ ' + deptShortAm(target) + ' ተመድበዋል!');
       refreshAll();
     });
   }
-  function markMemberChecked(memberId) {
-    runApi('apiMarkCareMemberChecked', [STATE.token, memberId, ''], () => { showToast('✓ አባሉ ዛሬ መጠየቁ ተመዝግቧል!'); refreshAll(); }, null, true);
-  }
+  function markMemberChecked(memberId) { runApi('apiMarkCareMemberChecked', [STATE.token, memberId, ''], () => { showToast('✓ አባሉ ዛሬ መጠየቁ ተመዝግቧል!'); refreshAll(); }, null, true); }
 
   function openPrayerSheet() {
-    openSheet('🙏 ሚስጥራዊ የጸሎትና ብርታት ጥሪ', `<p class="item-meta" style="margin-bottom:12px;">ይህ መልዕክት የሚደርሰው <strong>ለዋና ሰብሳቢው ብቻ</strong> በጥብቅ ምስጢር ነው። አገልግሎት ሲከብድህ ወይም ጸሎት ስትፈልግ ብቻህን አይደለህም።</p>
+    openSheet('🙏 ሚስጥራዊ የጸሎትና ብርታት ጥሪ', `<p class="item-meta" style="margin-bottom:12px;">ይህ መልዕክት የሚደርሰው <strong>ለዋና ሰብሳቢው ብቻ</strong> በጥብቅ ምስጢር ነው።</p>
     <form onsubmit="submitPrayerForm(event)">
       <div class="field"><label>ሁኔታ</label><select id="prMood"><option>ጸሎት እፈልጋለሁ</option><option>የአገልግሎት/ትምህርት ጫና በዛብኝ</option><option>በግል ማውራት እፈልጋለሁ</option></select></div>
       <div class="field"><label>አጭር መልዕክት</label><textarea id="prMsg" placeholder="በአጭሩ..."></textarea></div>
-      <button type="submit" class="btn btn-primary btn-block">🙏 በሚስጥር ለዋና ሰብሳቢ ላክ</button>
+      <button type="submit" class="btn btn-primary btn-block">🙏 በሚስጥር ላክ</button>
     </form>`);
   }
-  function submitPrayerForm(e) {
-    e.preventDefault(); closeSheet();
-    runApi('apiRequestPrayerSupport', [STATE.token, { mood: document.getElementById('prMood').value, message_am: document.getElementById('prMsg').value }], res => showToast(res.message), null, true);
-  }
+  function submitPrayerForm(e) { e.preventDefault(); closeSheet(); runApi('apiRequestPrayerSupport', [STATE.token, { mood: document.getElementById('prMood').value, message_am: document.getElementById('prMsg').value }], res => showToast(res.message), null, true); }
 
   function openHandoffSheet() {
-    openSheet('🔒 ምስጢር ጠባቂ ቅብብሎሽ (Blind Code)', `<p class="item-meta" style="margin-bottom:10px;">የተማሪ ስም ሳይጻፍ በምስጢር ኮድ (HND) ወደ ምክክር (DEP-02)፣ ንስሐ አባት (DEP-03) ወይም ዕቅበተ እምነት (DEP-06) ይተላለፋል።</p>
-    <form onsubmit="submitHandoffForm(event)">
-      <div class="field"><label>ተቀባይ ክፍል</label><select id="hDept"><option value="DEP-02">2. ምክክር (ፍቅረኛ/ጓደኛ/ጭንቀት)</option><option value="DEP-06">6. ዕቅበተ እምነት (4 የዶግማ ግንባሮች)</option><option value="DEP-03">3. ንስሐ አባት አገልግሎት</option></select></div>
+    openSheet('🔒 ምስጢር ጠባቂ ቅብብሎሽ (Blind Code)', `<form onsubmit="submitHandoffForm(event)">
+      <div class="field"><label>ተቀባይ ክፍል</label><select id="hDept"><option value="DEP-02">ምክክር (ፍቅረኛ/ጓደኛ/ጭንቀት)</option><option value="DEP-06">ዕቅበተ እምነት (4 የዶግማ ግንባሮች)</option><option value="DEP-03">ንስሐ አባት አገልግሎት</option></select></div>
       <div class="field"><label>ምድብ</label><input id="hCat" required placeholder="ለምሳሌ፦ ፕሮቴስታንት / የፍቅረኛ ጫና / ንስሐ"></div>
       <div class="field"><label>አስቸኳይነት</label><select id="hUrg"><option value="P0">P0 አስቸኳይ</option><option value="P1" selected>P1 ቀዳሚ</option></select></div>
       <button type="submit" class="btn btn-warn btn-block">🔒 ትኬት ፍጠርና ላክ</button>
     </form>`);
   }
-  function submitHandoffForm(e) {
-    e.preventDefault(); closeSheet();
-    runApi('apiCreateHandoff', [STATE.token, { target_dept_id: document.getElementById('hDept').value, category: document.getElementById('hCat').value, urgency: document.getElementById('hUrg').value }], res => { showToast('ትኬት [' + res.ticket_code + '] ተልኳል!'); refreshAll(); }, null, true);
-  }
+  function submitHandoffForm(e) { e.preventDefault(); closeSheet(); runApi('apiCreateHandoff', [STATE.token, { target_dept_id: document.getElementById('hDept').value, category: document.getElementById('hCat').value, urgency: document.getElementById('hUrg').value }], res => { showToast('ትኬት [' + res.ticket_code + '] ተልኳል!'); refreshAll(); }, null, true); }
 
   function openBroadcastSheet() {
-    openSheet('📢 @WKUGG_19_Bot ቅስቀሳና ማስታወሻ', `<form onsubmit="submitBroadcastForm(event)">
+    openSheet('📢 @WKUGG_19_Bot ቅስቀሳ', `<form onsubmit="submitBroadcastForm(event)">
       <div class="field"><label>ተቀባይ</label><input id="bcTarget" value="ሁሉም የአባላት ጉዳይ አመራሮች"></div>
-      <div class="field"><label>መልዕክት</label><textarea id="bcMsg" required placeholder="የስብሰባ ጥሪ፣ የወርሐዊ ጉባኤ ማስታወሻ ወይም ብርታት..."></textarea></div>
-      <button type="submit" class="btn btn-primary btn-block">🚀 በቦትና በአፑ ላክ</button>
+      <div class="field"><label>መልዕክት</label><textarea id="bcMsg" required placeholder="የስብሰባ ጥሪ ወይም ማስታወሻ..."></textarea></div>
+      <button type="submit" class="btn btn-primary btn-block">🚀 ላክ</button>
     </form>`);
   }
-  function submitBroadcastForm(e) {
-    e.preventDefault(); closeSheet();
-    runApi('apiSendTelegramBroadcast', [STATE.token, { target_label: document.getElementById('bcTarget').value, message_am: document.getElementById('bcMsg').value }], res => { showToast(res.message); refreshAll(); });
-  }
+  function submitBroadcastForm(e) { e.preventDefault(); closeSheet(); runApi('apiSendTelegramBroadcast', [STATE.token, { target_label: document.getElementById('bcTarget').value, message_am: document.getElementById('bcMsg').value }], res => { showToast(res.message); refreshAll(); }); }
 
   function openDirectiveSheet(presetDept) {
     const depts = STATE.data.departments || [];
     openSheet('📢 በስብሰባ የተሰጠ መመሪያ', `<form onsubmit="submitDirectiveForm(event)">
-      <div class="field"><label>የመመሪያው ዝርዝር</label><textarea id="dirTxt" required placeholder="በስብሰባ የተወሰነው አቅጣጫ..."></textarea></div>
-      <div class="grid-2">
-        <div class="field"><label>የሚመለከተው ክፍል</label><select id="dirDept"><option value="MAIN">ዋና ጽ/ቤት</option>${depts.map(d=>`<option value="${esc(d.dept_id)}" ${presetDept===d.dept_id?'selected':''}>${esc(d.name_am)}</option>`).join('')}</select></div>
-        <div class="field"><label>ቀነ-ገደብ</label><input id="dirDue" type="date" value="${esc(STATE.data.dashboard.today_date)}"></div>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block">📢 መመሪያ መዝግብ (ወደ ተግባር ይገባል)</button>
+      <div class="field"><label>የመመሪያው ዝርዝር</label><textarea id="dirTxt" required></textarea></div>
+      <div class="grid-2"><div class="field"><label>ክፍል</label><select id="dirDept"><option value="MAIN">ዋና ጽ/ቤት</option>${depts.map(d=>`<option value="${esc(d.dept_id)}" ${presetDept===d.dept_id?'selected':''}>${esc(deptShortAm(d.dept_id))}</option>`).join('')}</select></div><div class="field"><label>ቀነ-ገደብ</label><input id="dirDue" type="date" value="${esc(STATE.data.dashboard.today_date)}"></div></div>
+      <button type="submit" class="btn btn-primary btn-block">📢 መመሪያ መዝግብ</button>
     </form>`);
   }
-  function submitDirectiveForm(e) {
-    e.preventDefault(); closeSheet();
-    runApi('apiAddDecision', [STATE.token, { decision_am: '[መመሪያ] ' + document.getElementById('dirTxt').value.trim(), dept_id: document.getElementById('dirDept').value, due_date: document.getElementById('dirDue').value, auto_create_task: true }], () => { showToast('መመሪያው ተመዝግቧል!'); refreshAll(); }, null, true);
-  }
+  function submitDirectiveForm(e) { e.preventDefault(); closeSheet(); runApi('apiAddDecision', [STATE.token, { decision_am: '[መመሪያ] ' + document.getElementById('dirTxt').value.trim(), dept_id: document.getElementById('dirDept').value, due_date: document.getElementById('dirDue').value, auto_create_task: true }], () => { showToast('መመሪያው ተመዝግቧል!'); refreshAll(); }, null, true); }
 
   function openMeetingCreateSheet() {
     openSheet('🗓️ አዲስ ስብሰባ', `<form onsubmit="submitMeetingCreate(event)">
@@ -1800,49 +2107,49 @@
       <button type="submit" class="btn btn-primary btn-block">ስብሰባ መዝግብ</button>
     </form>`);
   }
-  function submitMeetingCreate(e) {
-    e.preventDefault(); closeSheet();
-    runApi('apiCreateMeeting', [STATE.token, { title_am: document.getElementById('mcTitle').value, date: document.getElementById('mcDate').value, start_time: document.getElementById('mcTime').value, agenda_am: document.getElementById('mcAg').value }], () => { showToast('ስብሰባው ተመዝግቧል።'); refreshAll(); });
-  }
+  function submitMeetingCreate(e) { e.preventDefault(); closeSheet(); runApi('apiCreateMeeting', [STATE.token, { title_am: document.getElementById('mcTitle').value, date: document.getElementById('mcDate').value, start_time: document.getElementById('mcTime').value, agenda_am: document.getElementById('mcAg').value }], () => { showToast('ስብሰባው ተመዝግቧል።'); refreshAll(); }); }
 
-  function openPersonSheet() {
-    const depts = STATE.data.departments || [];
-    const isChair = STATE.data.user.system_role === 'CHAIR';
-    openSheet('👤 አዲስ አመራር መመዝገቢያ', `<form onsubmit="submitPersonForm(event)">
-      <div class="grid-2"><div class="field"><label>ሙሉ ስም</label><input id="psName" required></div><div class="field"><label>ስልክ</label><input id="psPhone" required placeholder="09XXXXXXXX"></div></div>
-      <div class="grid-2"><div class="field"><label>ክፍል</label><select id="psDept"><option value="MAIN">ዋና ጽ/ቤት</option>${depts.map(d=>`<option value="${esc(d.dept_id)}">${esc(d.name_am)}</option>`).join('')}</select></div><div class="field"><label>ኃላፊነት</label><input id="psTitle" placeholder="ሰብሳቢ / ጸሐፊ..."></div></div>
-      ${isChair ? `<div class="grid-2"><div class="field"><label>ሚና (RBAC)</label><select id="psRole"><option value="SUB_HEAD">SUB_HEAD</option><option value="SUB_DEPUTY">SUB_DEPUTY</option><option value="SUB_SECRETARY">SUB_SECRETARY</option><option value="DEPUTY">DEPUTY</option><option value="SECRETARY">SECRETARY</option><option value="MEMBER">MEMBER</option></select></div><div class="field"><label>ጊዜያዊ ሚስጥር ቁጥር</label><input id="psPass" type="password" placeholder="ቢያንስ 6"></div></div>` : ''}
-      <button type="submit" class="btn btn-primary btn-block">💾 አመራሩን መዝግብ</button>
+  function openMeetingEditSheet(meetingId) {
+    const m = (STATE.data.secretary_hub && STATE.data.secretary_hub.recent_meetings || []).find(x => x.meeting_id === meetingId);
+    if (!m) return;
+    openSheet('📝 ቃለ ጉባኤ — ' + m.title_am, `<form onsubmit="submitMeetingEdit(event,'${esc(meetingId)}')">
+      <div class="field"><label>ሁኔታ</label><select id="meSt"><option value="SCHEDULED" ${m.status==='SCHEDULED'?'selected':''}>የታቀደ</option><option value="COMPLETED" ${m.status==='COMPLETED'?'selected':''}>ተጠናቋል</option><option value="CANCELLED" ${m.status==='CANCELLED'?'selected':''}>ተሰርዟል</option></select></div>
+      <div class="field"><label>ተሳታፊዎች</label><input id="meAtt" value="${esc(m.attendees_csv||'')}" placeholder="ስሞች በኮማ..."></div>
+      <div class="field"><label>ቃለ ጉባኤ (ውይይትና ውሳኔ)</label><textarea id="meMin" style="min-height:110px;">${esc(m.minutes_am||'')}</textarea></div>
+      <button type="submit" class="btn btn-primary btn-block">💾 ቃለ ጉባኤውን አስቀምጥ</button>
     </form>`);
   }
-  function submitPersonForm(e) {
+  function submitMeetingEdit(e, id) {
     e.preventDefault(); closeSheet();
-    runApi('apiSavePerson', [STATE.token, { full_name: document.getElementById('psName').value, phone: document.getElementById('psPhone').value, dept_id: document.getElementById('psDept').value, role_title: document.getElementById('psTitle').value, system_role: document.getElementById('psRole')?document.getElementById('psRole').value:'MEMBER', new_passcode: document.getElementById('psPass')?document.getElementById('psPass').value:'' }], () => { showToast('አመራሩ ተመዝግቧል።'); refreshAll(); });
+    runApi('apiUpdateMeeting', [STATE.token, {
+      meeting_id: id, status: document.getElementById('meSt').value,
+      attendees_csv: document.getElementById('meAtt').value, minutes_am: document.getElementById('meMin').value
+    }], () => { showToast('ቃለ ጉባኤው ተዘምኗል!'); refreshAll(); });
+  }
+
+  function openSettingsSheet(dailyMin, careDays) {
+    openSheet('⚙️ የፕላነርና ክትትል ቅንብር', `<form onsubmit="submitSettingsForm(event)">
+      <div class="field"><label>በቀን ለአመራር ሥራ ያለ ነጻ ደቂቃ</label><input id="stMin" type="number" min="30" value="${esc(dailyMin)}"></div>
+      <div class="field"><label>የጥሪ ክትትል ማንቂያ ቀናት (Care Radar)</label><input id="stDays" type="number" min="3" value="${esc(careDays)}"></div>
+      <button type="submit" class="btn btn-primary btn-block">💾 ቅንብሩን አስቀምጥ</button>
+    </form>`);
+  }
+  function submitSettingsForm(e) {
+    e.preventDefault(); closeSheet();
+    runApi('apiUpdateSettings', [STATE.token, {
+      DAILY_AVAILABLE_MIN: document.getElementById('stMin').value,
+      CARE_RADAR_DAYS: document.getElementById('stDays').value
+    }], () => { showToast('ቅንብሩ ተዘምኗል!'); refreshAll(); });
   }
 
   function openEncourageSheet() {
     openSheet('💌 የብርታት ባነር ላክ', `<form onsubmit="submitEncourageForm(event)">
       <div class="field"><label>ርዕስ</label><input id="eTitle" value="ከሰብሳቢው የቀረበ የምስጋናና ብርታት መልዕክት"></div>
-      <div class="field"><label>መልዕክት</label><textarea id="eMsg" required placeholder="የብርታት ቃል..."></textarea></div>
+      <div class="field"><label>መልዕክት</label><textarea id="eMsg" required></textarea></div>
       <button type="submit" class="btn btn-ok btn-block">🚀 ለሁሉም አመራሮች ላክ</button>
     </form>`);
   }
-  function submitEncourageForm(e) {
-    e.preventDefault(); closeSheet();
-    runApi('apiSendEncouragement', [STATE.token, { title_am: document.getElementById('eTitle').value, scope: 'ALL', message_am: document.getElementById('eMsg').value }], () => { showToast('የብርታት ባነሩ ተልኳል!'); refreshAll(); });
-  }
-
-  function openDailyBlockSheet() {
-    openSheet('⏱️ አዲስ የጊዜ ብሎክ', `<form onsubmit="submitDailyBlock(event)">
-      <div class="field"><label>ርዕስ</label><input id="dbT" required></div>
-      <div class="grid-2"><div class="field"><label>መጀመሪያ</label><input id="dbS" type="time" value="09:00" required></div><div class="field"><label>መጨረሻ</label><input id="dbE" type="time" value="10:00" required></div></div>
-      <button type="submit" class="btn btn-primary btn-block">ወደ ሰሌዳ አስገባ</button>
-    </form>`);
-  }
-  function submitDailyBlock(e) {
-    e.preventDefault(); closeSheet();
-    runApi('apiAddDailyBlock', [STATE.token, { date: STATE.data.dashboard.today_date, title_am: document.getElementById('dbT').value, start_time: document.getElementById('dbS').value, end_time: document.getElementById('dbE').value, is_fixed: false }], () => { showToast('ተመዝግቧል!'); refreshAll(); });
-  }
+  function submitEncourageForm(e) { e.preventDefault(); closeSheet(); runApi('apiSendEncouragement', [STATE.token, { title_am: document.getElementById('eTitle').value, scope: 'ALL', message_am: document.getElementById('eMsg').value }], () => { showToast('ተልኳል!'); refreshAll(); }); }
 
   function openPassSheet() {
     openSheet('🔑 ሚስጥር ቁጥር ቀይር', `<form onsubmit="submitPassChange(event)">
@@ -1851,10 +2158,7 @@
       <button type="submit" class="btn btn-primary btn-block">አዘምን</button>
     </form>`);
   }
-  function submitPassChange(e) {
-    e.preventDefault(); closeSheet();
-    runApi('apiChangePasscode', [STATE.token, document.getElementById('pwO').value, document.getElementById('pwN').value], () => showToast('ሚስጥር ቁጥርዎ ተቀይሯል!'));
-  }
+  function submitPassChange(e) { e.preventDefault(); closeSheet(); runApi('apiChangePasscode', [STATE.token, document.getElementById('pwO').value, document.getElementById('pwN').value], () => showToast('ሚስጥር ቁጥርዎ ተቀይሯል!')); }
 
   function openNotifSheet() {
     const list = (STATE.data && STATE.data.notifications && STATE.data.notifications.items) || [];
@@ -1887,23 +2191,24 @@
   function shiftTaskTomorrow(id) { runApi('apiShiftTaskToTomorrow', [STATE.token, id], () => { showToast('ወደ ነገ ተሸጋግሯል!'); refreshAll(); }, null, true); }
   function promoteDuty(txt, deptId) { runApi('apiQuickAddTask', [STATE.token, { title_am: '[ቋሚ] ' + txt, dept_id: deptId || 'MAIN', priority: 'P1', due_date: STATE.data.dashboard.today_date, est_minutes: 45 }], () => { showToast('ወደ ዛሬ ተግባር ገብቷል!'); refreshAll(); }, null, true); }
   function seedOfficial2019(rep) { if (!confirm('ትክክለኛውን የ2019 ዓ.ም ዕቅድ (41 ተግባራት + 14 አባቶች + ብሎኮች) ይጫን?')) return; runApi('apiSeedMasterPlan', [STATE.token, rep], res => { showToast(res.message); refreshAll(); }); }
-  function runEveningRollover() { if (!confirm('ያላለቁ የዛሬ ተግባራት ወደ ነገ ይሸጋገሩ?')) return; runApi('apiEveningRollover', [STATE.token], res => { showToast(res.moved_count + ' ተግባራት ተሸጋግረዋል!'); refreshAll(); }); }
+  function runEveningRollover() { if (!confirm('ያላለቁ የዛሬ ተግባራት ወደ ነገ ይሸጋገሩ?')) return; runApi('apiEveningRollover', [STATE.token], res => { showToast(res.moved_count + ' ተግባራት ወደ ነገ ተሸጋግረዋል!'); refreshAll(); }); }
   function ackEncouragement(id) { runApi('apiAckEncouragement', [STATE.token, id], () => { showToast('አሜን!'); refreshAll(); }); }
   function reviewReport(id, st) { runApi('apiReviewReport', [STATE.token, id, st], () => { showToast('ተዘምኗል።'); refreshAll(); }); }
   function markDecisionDone(id) { runApi('apiUpdateDecisionStatus', [STATE.token, id, 'DONE'], () => { showToast('ተፈጽሟል።'); refreshAll(); }); }
+  function convertDecision(id) { runApi('apiConvertDecisionToTask', [STATE.token, id], () => { showToast('ወደ ተግባር ተቀይሯል!'); refreshAll(); }); }
   function issueDocNo() { const s = prompt('የደብዳቤው ርዕስ፦', 'መደበኛ ደብዳቤ'); if (s === null) return; runApi('apiIssueDocNumber', [STATE.token, s], res => { copyText(res.doc_number); showToast('ቁጥር፦ ' + res.doc_number); refreshAll(); }); }
   function toggleExamMode(en) { runApi('apiToggleExamMode', [STATE.token, en], () => { showToast('ተዘምኗል።'); refreshAll(); }); }
   function manageTriggers(act) { runApi('apiManageTriggers', [STATE.token, act], res => { showToast(res.result.message); refreshAll(); }); }
   function runBackup(mode) { runApi('apiCreateBackup', [STATE.token, mode], res => { if (res.mode === 'json') downloadBlob(res.file_name, res.json_text, 'application/json'); showToast('ባካፕ ተይዟል!'); refreshAll(); }); }
-  function runHealthAudit() { runApi('apiRunHealthCheck', [STATE.token], res => { const b = document.getElementById('healthBox'); if (b) b.innerHTML = res.status==='HEALTHY' ? '<span class="pill pill-ok">✓ ሁሉም ሽቶች ጤናማ ናቸው!</span>' : '<div class="item-meta">' + res.warnings.map(esc).join('<br>') + '</div>'; }); }
+  function runHealthAudit() { runApi('apiRunHealthCheck', [STATE.token], res => { const b = document.getElementById('healthBox'); if (b) b.innerHTML = res.status==='HEALTHY' ? '<span class="pill pill-ok">✓ ሁሉም 18 ሽቶች ጤናማ ናቸው!</span>' : '<div class="item-meta">' + res.warnings.map(esc).join('<br>') + '</div>'; }); }
   function markNotifRead(id) { closeSheet(); runApi('apiMarkNotifRead', [STATE.token, id], () => refreshAll()); }
   function setHandoffStage(id, st) { closeSheet(); runApi('apiUpdateHandoffStatus', [STATE.token, id, st], () => { showToast('ተዘምኗል።'); refreshAll(); }); }
-  function markBlockStatus(id, st) { runApi('apiUpdateDailyBlock', [STATE.token, id, st, ''], () => { showToast('አለቀ ✓'); refreshAll(); }); }
+  function markBlockStatus(id, st) { runApi('apiUpdateDailyBlock', [STATE.token, id, st, ''], () => { showToast('ተዘምኗል ✓'); loadPlannerDate(STATE.data.planner.selected_date); }); }
   function runSmartClarify(e) {
     e.preventDefault(); const b = document.getElementById('spClarifyBtn'); b.disabled = true;
     runApi('apiClarifyPlan', [STATE.token, { raw_text: document.getElementById('spRawText').value, start_date: document.getElementById('spStart').value, due_date: document.getElementById('spDue').value, horizon: 'WEEKLY', dept_id: 'AUTO' }], res => { STATE.plannerProposal = res; renderCurrentTab(); }, () => { if (b) b.disabled = false; });
   }
-  function approveSmartPlan() { runApi('apiApprovePlan', [STATE.token, STATE.plannerProposal], () => { STATE.plannerProposal = null; showToast('ዕቅዱ ጸድቆ ተመዝግቧል!'); refreshAll(); }); }
+  function approveSmartPlan() { runApi('apiApprovePlan', [STATE.token, STATE.plannerProposal], () => { STATE.plannerProposal = null; showToast('ዕቅዱ ጸድቆ ወደ ፕላነር ገብቷል!'); refreshAll(); }); }
 
   function downloadBlob(name, content, mime) {
     const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob);
@@ -1915,9 +2220,9 @@
   function exportCsv(kind, deptF) {
     const d = STATE.data, today = d.dashboard.today_date || 'export';
     let hdr = [], rows = [];
-    if (kind === 'plans') { hdr = ['ID','ክፍል','ርዕስ','ውጤት','ቀን']; rows = (d.plans||[]).map(p=>[p.plan_id,deptNameById(p.dept_id),p.title_am,p.expected_outcome,p.due_date]); }
-    else if (kind === 'members') { hdr = ['ID','ስም','ስልክ','ብሎክ','ንዑስ ክፍል','መጨረሻ የተጠየቀው']; rows = (d.care_members||[]).map(m=>[m.member_id,m.full_name,m.phone,m.dorm_block,deptNameById(m.assigned_sub_dept),m.last_checked_at]); }
-    else { hdr = ['ID','ክፍል','ተግባር','ቅድሚያ','ቀነ-ገደብ','ሁኔታ']; rows = (d.tasks||[]).filter(t=>!deptF||deptF==='ALL'||t.dept_id===deptF).map(t=>[t.task_id,deptNameById(t.dept_id),t.title_am,t.priority,t.due_date,statusLabel(t.status)]); }
+    if (kind === 'plans') { hdr = ['ID','ክፍል','ርዕስ','ውጤት','ቀን']; rows = (d.plans||[]).map(p=>[p.plan_id,deptShortAm(p.dept_id),p.title_am,p.expected_outcome,p.due_date]); }
+    else if (kind === 'members') { hdr = ['ID','ስም','ስልክ','ብሎክ','ንዑስ ክፍል','መጨረሻ የተጠየቀው']; rows = (d.care_members||[]).map(m=>[m.member_id,m.full_name,m.phone,m.dorm_block,deptShortAm(m.assigned_sub_dept),m.last_checked_at]); }
+    else { hdr = ['ID','ክፍል','ተግባር','ቅድሚያ','ቀነ-ገደብ','ሁኔታ']; rows = (d.tasks||[]).filter(t=>!deptF||deptF==='ALL'||t.dept_id===deptF).map(t=>[t.task_id,deptShortAm(t.dept_id),t.title_am,t.priority,t.due_date,statusLabel(t.status)]); }
     const csv = '\uFEFF' + [hdr.map(csvCell).join(',')].concat(rows.map(r=>r.map(csvCell).join(','))).join('\r\n');
     downloadBlob('Bete_Pawlos_' + kind + '_' + today + '.csv', csv, 'text/csv;charset=utf-8;');
     closeSheet(); showToast('📊 Excel ፋይሉ ወርዷል!');
@@ -1927,48 +2232,68 @@
     return `<!DOCTYPE html><html lang="am"><head><meta charset="UTF-8"><title>ቅጽ 8 — ቤተ ጳውሎስ (${today})</title>
       <style>body{font-family:'Nyala','Noto Sans Ethiopic',Arial,sans-serif;margin:24px;color:#111;font-size:13px;}h1{color:#162442;font-size:18px;text-align:center;margin:0 0 4px;}table{width:100%;border-collapse:collapse;margin:12px 0;}th{background:#162442;color:#fff;padding:7px;text-align:left;}td{border:1px solid #ccc;padding:6px;}@media print{.noprint{display:none;}}</style></head><body>
       ${forPrint?'<div class="noprint" style="margin-bottom:12px;"><button onclick="window.print()" style="padding:8px 16px;background:#162442;color:#fff;border:none;border-radius:8px;cursor:pointer;">🖨️ እንደ PDF አውርድ</button></div>':''}
-      <h1>የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ — የአባላት ጉዳይ ክፍል (ቅጽ 8)</h1>
+      <h1>የወልቂጤ ዩኒቨርሲቲ ግቢ ጉባኤ — የአባላት ጉዳይ ክፍል (ቤተ ጳውሎስ)</h1>
       <p style="text-align:center;">ቀን፦ ${esc(today)} • ያዘጋጀው፦ ${esc(d.user.full_name)}</p>
       <h3>ዋና ዕቅዶች (${(d.plans||[]).length})</h3>
-      <table><thead><tr><th>ክፍል</th><th>ዕቅድ</th><th>ውጤት</th></tr></thead><tbody>${(d.plans||[]).map(p=>`<tr><td>${esc(deptNameById(p.dept_id))}</td><td>${esc(p.title_am)}</td><td>${esc(p.expected_outcome)}</td></tr>`).join('')}</tbody></table>
+      <table><thead><tr><th>ክፍል</th><th>ዕቅድ</th><th>ውጤት</th></tr></thead><tbody>${(d.plans||[]).map(p=>`<tr><td>${esc(deptShortAm(p.dept_id))}</td><td>${esc(p.title_am)}</td><td>${esc(p.expected_outcome)}</td></tr>`).join('')}</tbody></table>
       <h3>ዝርዝር ተግባራት (${(d.tasks||[]).length})</h3>
-      <table><thead><tr><th>ክፍል</th><th>ተግባር</th><th>ቅድሚያ</th><th>ሁኔታ</th></tr></thead><tbody>${(d.tasks||[]).map(t=>`<tr><td>${esc(deptNameById(t.dept_id))}</td><td>${esc(t.title_am)}</td><td>${esc(t.priority)}</td><td>${esc(statusLabel(t.status))}</td></tr>`).join('')}</tbody></table>
+      <table><thead><tr><th>ክፍል</th><th>ተግባር</th><th>ቅድሚያ</th><th>ሁኔታ</th></tr></thead><tbody>${(d.tasks||[]).map(t=>`<tr><td>${esc(deptShortAm(t.dept_id))}</td><td>${esc(t.title_am)}</td><td>${esc(t.priority)}</td><td>${esc(statusLabel(t.status))}</td></tr>`).join('')}</tbody></table>
     </body></html>`;
   }
   function exportPrintablePdf() { closeSheet(); const w = window.open('', '_blank'); if (!w) { downloadBlob('Bete_Pawlos_Report.html', buildReportHtml(true), 'text/html'); return; } w.document.write(buildReportHtml(true)); w.document.close(); }
   function exportWordDoc() { closeSheet(); downloadBlob('Bete_Pawlos_Report_' + STATE.data.dashboard.today_date + '.doc', '\uFEFF' + buildReportHtml(false), 'application/msword;charset=utf-8;'); showToast('📝 Word ሰነዱ ወርዷል!'); }
 
-  /* ==================== v7.1 MASTER STUDENT LIVE SYNC & PHONE LISTS ==================== */
-  function openIntegrationSheet() {
-    openSheet('🔗 Master Student • ኖላዊ • ቴሌግራም ቦት ትስስር', '<p class="item-meta">ቅንብሮችን በመጫን ላይ...</p>');
+  /* ==================== MASTER STUDENT LIVE SYNC, TEST & PHONE LISTS ==================== */
+  function openIntegrationSheet(autoSyncAfter) {
+    openSheet('🔗 Master Student • ኖላዊ • ቦት ትስስር', '<p class="item-meta">ቅንብሮችን በመጫን ላይ...</p>');
     runApi('apiGetIntegrationProps', [STATE.token], p => {
-      document.getElementById('sheetBody').innerHTML = `<p class="item-meta" style="margin-bottom:12px;">የዋናውን 2,476+ <strong>Master Student Google Sheet</strong> ሊንክ (URL) ወይም ID አንድ ጊዜ እዚህ ያስገቡ — ከዚያ የልጆቹ ስም፣ ስልክ፣ ብሎክና ንስሐ አባት በቀጥታ ይገናኛሉ።</p>
-      <form onsubmit="saveIntegrationForm(event)">
+      document.getElementById('sheetBody').innerHTML = `${autoSyncAfter ? '<div class="pill pill-gold" style="margin-bottom:10px;">✨ መጀመሪያ የMaster Student Google Sheet ሊንክዎን አንድ ጊዜ እዚህ ይለጥፉ</div>' : ''}
+      <form onsubmit="saveIntegrationForm(event,${autoSyncAfter?'true':'false'})">
         <div class="field"><label>Master Student Google Sheet URL ወይም ID</label><input id="intMsId" value="${esc(p.master_sheet_id)}" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
-        <div class="field"><label>የታቡ ስም (ባዶ ከተዉት ራሱ Master Student ፈልጎ ያገኛል)</label><input id="intMsTab" value="${esc(p.master_tab_name)}" placeholder="ለምሳሌ፦ Master Student"></div>
-        <div class="field"><label>የኖላዊ WKU አፕ API ሊንክ (አማራጭ)</label><input id="intNol" value="${esc(p.nolawi_api_url)}" placeholder="https://script.google.com/macros/s/.../exec"></div>
+        <div class="grid-2">
+          <div class="field"><label>የታቡ ስም (አማራጭ)</label><input id="intMsTab" value="${esc(p.master_tab_name)}" placeholder="ባዶ = ራሱ ያገኛል"></div>
+          <div class="field"><label>የአባላት ክፍል መለያ ቃል (አማራጭ)</label><input id="intMsKw" value="${esc(p.master_care_keyword||'')}" placeholder="ነባሪ፦ አባላት/እንክብካቤ"></div>
+        </div>
+        <div class="field"><label>የኖላዊ WKU አፕ ሊንክ (አማራጭ)</label><input id="intNol" value="${esc(p.nolawi_api_url)}" placeholder="https://script.google.com/macros/s/.../exec"></div>
         <div class="grid-2">
           <div class="field"><label>@WKUGG_19_Bot Chat ID</label><input id="intChat" value="${esc(p.tg_default_chat_id)}" placeholder="-100..."></div>
-          <div class="field"><label>Bot Token ${p.tg_bot_configured?'(ተቀምጧል ✓)':'(አልተቀመጠም)'}</label><input id="intTok" type="password" placeholder="አዲስ ለመቀየር ብቻ ይጻፉ"></div>
+          <div class="field"><label>Bot Token ${p.tg_bot_configured?'(✓)':'(አማራጭ)'}</label><input id="intTok" type="password" placeholder="ለመቀየር ብቻ"></div>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">💾 ትስስሩን አስቀምጥ</button>
+        <div class="row-actions">
+          <button type="submit" class="btn btn-primary" style="flex:1;">💾 ${autoSyncAfter?'አስቀምጥና አባላትን አምጣ':'አስቀምጥ'}</button>
+          <button type="button" class="btn btn-ghost" onclick="testMasterNow()">🧪 ፈትሽ</button>
+        </div>
+        <div id="masterTestBox" class="item-meta" style="margin-top:10px;"></div>
       </form>`;
     });
   }
 
-  function saveIntegrationForm(e) {
+  function saveIntegrationForm(e, autoSyncAfter) {
     e.preventDefault();
     runApi('apiSaveIntegrationProps', [STATE.token, {
       master_sheet_id: document.getElementById('intMsId').value,
       master_tab_name: document.getElementById('intMsTab').value,
+      master_care_keyword: document.getElementById('intMsKw').value,
       nolawi_api_url: document.getElementById('intNol').value,
       tg_default_chat_id: document.getElementById('intChat').value,
       tg_bot_token: document.getElementById('intTok').value
-    }], res => { showToast(res.message); closeSheet(); });
+    }], res => {
+      showToast(res.message);
+      closeSheet();
+      if (autoSyncAfter) syncCareFromMasterNow();
+    });
+  }
+
+  function testMasterNow() {
+    const box = document.getElementById('masterTestBox');
+    if (box) box.textContent = '🧪 በመፈተሽ ላይ...';
+    runApi('apiTestMasterSheet', [STATE.token], res => {
+      if (box) box.innerHTML = `<div class="pre-box">✅ ታብ፦ <strong>${esc(res.sheet_name)}</strong>\nጠቅላላ ተማሪዎች፦ ${res.total_rows}\nየአባላት ክፍል የተገኙ፦ <strong>${res.care_matched}</strong>\nበሺቱ ያሉ ዋና ክፍሎች፦ ${esc((res.top_depts||[]).join(' | '))}</div>`;
+    });
   }
 
   function syncCareFromMasterNow() {
-    showToast('🔄 ከMaster Student በመለየት ላይ...');
+    showToast('🔄 ከMaster Student የአባላት ክፍልን በመለየት ላይ...');
     runApi('apiSyncCareFromMaster', [STATE.token], res => {
       showToast(res.message);
       refreshAll();
@@ -1987,23 +2312,17 @@
           ${s.phone ? `<a class="btn btn-ok btn-sm" href="tel:${esc(s.phone)}">📞</a><a class="btn btn-ghost btn-sm" href="sms:${esc(s.phone)}?body=${sms}">💬</a>` : ''}
         </div>
       </div>`;
-    }).join('') : '<p class="item-meta">ከMaster Student ሺት የተገናኘ ተማሪ አልተገኘም። የንስሐ አባቱ ወይም የብሎኩ ስም በMaster Student ውስጥ ካለው ጋር መመሳሰሉን ያረጋግጡ።</p>');
+    }).join('') : '<p class="item-meta">ከMaster Student የተገናኘ ተማሪ አልተገኘም።</p>');
   }
 
   function viewFatherChildren(fatherName) {
-    openSheet('✝️ የ' + fatherName + ' ልጆች', '<p class="item-meta">ከMaster Student ሺት በመጫን ላይ...</p>');
-    runApi('apiGetFatherChildren', [STATE.token, fatherName], res => {
-      renderStudentPhoneList('✝️ ' + res.father_name + ' ልጆች', res.students || []);
-    });
+    openSheet('✝️ የ' + fatherName + ' ልጆች', '<p class="item-meta">ከMaster Student በመጫን ላይ...</p>');
+    runApi('apiGetFatherChildren', [STATE.token, fatherName], res => { renderStudentPhoneList('✝️ ' + res.father_name + ' ልጆች', res.students || []); });
   }
-
   function viewBlockStudents(blockLabel) {
-    openSheet('🏢 ' + blockLabel, '<p class="item-meta">ከMaster Student ሺት በመጫን ላይ...</p>');
-    runApi('apiGetBlockStudents', [STATE.token, blockLabel], res => {
-      renderStudentPhoneList('🏢 ' + res.block_label, res.students || []);
-    });
+    openSheet('🏢 ' + blockLabel, '<p class="item-meta">ከMaster Student በመጫን ላይ...</p>');
+    runApi('apiGetBlockStudents', [STATE.token, blockLabel], res => { renderStudentPhoneList('🏢 ' + res.block_label, res.students || []); });
   }
-
 </script>
 
 </body>

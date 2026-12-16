@@ -72,6 +72,86 @@ const People = {
 
     Audit.log(user, 'PERSON_CREATE', 'PEOPLE', created.person_id, fullName + ' (' + roleToSave + ')');
     return Auth.sanitizePerson(created);
+  },
+
+  /**
+   * ለዋና ሰብሳቢ ብቻ፦ የምክትል፣ የዋና ጸሐፊ እና የ15+ ንዑሳን ክፍላት አመራሮችን ስም፣ ስልክና ሚስጥር ቁጥር በአንድ ጊዜ መመዝገቢያ/ማዘመኛ
+   */
+  bulkSave: function(user, items) {
+    if (user.system_role !== APP_CONFIG.ROLES.CHAIR) {
+      throw new Error('የአመራሮችን ዝርዝር በብዛት መመዝገብ የሚችለው ዋና ሰብሳቢው ብቻ ነው።');
+    }
+    const list = Array.isArray(items) ? items : [];
+    if (!list.length) throw new Error('የሚመዘገብ አመራር አልተሰጠም።');
+
+    const existing = Db.getAll(APP_CONFIG.SHEETS.PEOPLE, true);
+    const byPhone = {};
+    existing.forEach(function(p) {
+      const ph = normalizePhone_(p.phone);
+      if (ph) byPhone[ph] = p;
+    });
+
+    let createdCount = 0;
+    let updatedCount = 0;
+
+    list.forEach(function(item) {
+      const fullName = String(item.full_name || '').trim();
+      const phone = normalizePhone_(item.phone || '');
+      if (!fullName || !phone) return;
+      const deptId = String(item.dept_id || 'MAIN').trim();
+      const sysRole = String(item.system_role || 'SUB_HEAD').trim();
+      const roleTitle = String(item.role_title || (APP_CONFIG.ROLE_LABELS_AM[sysRole] || '')).trim();
+      const rawPass = String(item.new_passcode || '').trim();
+
+      const found = byPhone[phone];
+      if (found) {
+        const patch = {
+          full_name: fullName,
+          dept_id: deptId,
+          role_title: roleTitle,
+          system_role: sysRole,
+          is_active: true
+        };
+        if (rawPass.length >= 6) {
+          const salt = Auth.generateSalt_();
+          patch.salt = salt;
+          patch.auth_hash = Auth.hashPasscode_(rawPass, salt);
+        }
+        Db.updateById(APP_CONFIG.SHEETS.PEOPLE, 'person_id', found.person_id, patch);
+        updatedCount++;
+      } else {
+        let salt = '';
+        let hash = '';
+        if (rawPass.length >= 6) {
+          salt = Auth.generateSalt_();
+          hash = Auth.hashPasscode_(rawPass, salt);
+        }
+        const created = Db.append(APP_CONFIG.SHEETS.PEOPLE, {
+          person_id: Db.nextId('PER', APP_CONFIG.SHEETS.PEOPLE, 'person_id', 4),
+          full_name: fullName,
+          phone: phone,
+          dept_id: deptId,
+          role_title: roleTitle,
+          system_role: sysRole,
+          auth_hash: hash,
+          salt: salt,
+          privacy_scope: 'STANDARD',
+          last_contact_at: '',
+          next_followup_at: '',
+          is_active: true,
+          created_at: nowIso_()
+        });
+        byPhone[phone] = created;
+        createdCount++;
+      }
+    });
+
+    Audit.log(user, 'PEOPLE_BULK_SAVE', 'PEOPLE', 'ROSTER', createdCount + ' አዲስ፣ ' + updatedCount + ' ዘምነዋል');
+    return {
+      created: createdCount,
+      updated: updatedCount,
+      message: createdCount + ' አዲስ አመራሮች ተመዝግበዋል፣ ' + updatedCount + ' ዘምነዋል!'
+    };
   }
 };
 

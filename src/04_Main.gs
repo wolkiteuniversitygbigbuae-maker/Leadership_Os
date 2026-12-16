@@ -443,7 +443,7 @@ function apiPing() {
   return safeRun_(function() {
     return {
       app: APP_CONFIG.APP_NAME,
-      version: '7.1',
+      version: '7.2',
       time: nowIso_()
     };
   });
@@ -481,6 +481,21 @@ function apiGetBlockStudents(token, blockLabel) {
   return safeRun_(function() {
     const user = Auth.requireSession(token);
     return MasterStudentBridge.getBlockStudents(user, blockLabel);
+  });
+}
+
+
+function apiBulkSaveLeaders(token, items) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return People.bulkSave(user, items);
+  });
+}
+
+function apiTestMasterSheet(token) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return MasterStudentBridge.testConnection(user);
   });
 }
 
@@ -554,7 +569,9 @@ function doPost(e) {
       apiSaveIntegrationProps: apiSaveIntegrationProps,
       apiSyncCareFromMaster: apiSyncCareFromMaster,
       apiGetFatherChildren: apiGetFatherChildren,
-      apiGetBlockStudents: apiGetBlockStudents
+      apiGetBlockStudents: apiGetBlockStudents,
+      apiBulkSaveLeaders: apiBulkSaveLeaders,
+      apiTestMasterSheet: apiTestMasterSheet
     };
 
     if (!allowedFns[fnName]) {
