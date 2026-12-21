@@ -11,7 +11,7 @@ function onOpen() {
     .addItem('3. አውቶማቲክ ማንቂያዎችን አብራ (2 Triggers)', 'menuInstallTriggers')
     .addItem('4. አውቶማቲክ ማንቂያዎችን አጥፋ', 'menuRemoveTriggers')
     .addSeparator()
-    .addItem('5. የ6ቱ ክፍላት ዋና ዕቅድና ተግባራት ጫን', 'menuSeedMasterPlan')
+    .addItem('5. የ2019 ዓ.ም የተጠናቀቀውን ዕቅድ (62 ተግባራት) ጫን', 'menuSeedMasterPlanFinal')
     .addToUi();
 }
 
@@ -74,6 +74,7 @@ function apiBootstrap(token) {
         }).reverse();
 
     const careMembers = CareMembers.list(user);
+    const careGroups = CareGroups.list(user);
     const blocksNolawi = BlocksNolawi.list(user);
     const confessionFathers = ConfessionHub.list(user);
 
@@ -86,6 +87,7 @@ function apiBootstrap(token) {
       people: people,
       departments: depts,
       care_members: careMembers,
+      care_groups: careGroups,
       blocks_nolawi: blocksNolawi,
       confession_fathers: confessionFathers,
       calls: calls,
@@ -325,7 +327,7 @@ function apiRunHealthCheck(token) {
 function apiSeedMasterPlan(token, replaceOld) {
   return safeRun_(function() {
     const user = Auth.requireSession(token);
-    return MasterPlanSeed.seed(user, replaceOld === true);
+    return MasterPlan2019Final.seed(user, replaceOld === true);
   });
 }
 
@@ -377,6 +379,51 @@ function apiImportCareMembers(token, rows) {
   return safeRun_(function() {
     const user = Auth.requireSession(token);
     return CareMembers.importCareOnly(user, rows);
+  });
+}
+
+
+
+function apiAutoCreateCareGroups(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareGroups.autoCreateGroups(user, payload);
+  });
+}
+
+function apiUpdateCareGroup(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareGroups.updateGroup(user, payload);
+  });
+}
+
+function apiMoveMemberGroup(token, memberId, targetGroupId) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareGroups.moveMemberGroup(user, memberId, targetGroupId);
+  });
+}
+
+
+function apiSendSubDeptDirective(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareGroups.sendSubDeptDirective(user, payload);
+  });
+}
+
+function apiSendGroupChairReport(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareGroups.sendChairOnlyWorkReport(user, payload);
+  });
+}
+
+function apiAutoDistributeCare(token, payload) {
+  return safeRun_(function() {
+    const user = Auth.requireSession(token);
+    return CareMembers.autoDistribute(user, payload);
   });
 }
 
@@ -557,6 +604,12 @@ function doPost(e) {
       apiDeletePlan: apiDeletePlan,
       apiImportCareMembers: apiImportCareMembers,
       apiAssignCareMembers: apiAssignCareMembers,
+      apiAutoDistributeCare: apiAutoDistributeCare,
+      apiAutoCreateCareGroups: apiAutoCreateCareGroups,
+      apiUpdateCareGroup: apiUpdateCareGroup,
+      apiMoveMemberGroup: apiMoveMemberGroup,
+      apiSendGroupChairReport: apiSendGroupChairReport,
+      apiSendSubDeptDirective: apiSendSubDeptDirective,
       apiMarkCareMemberChecked: apiMarkCareMemberChecked,
       apiSaveBlockNolawi: apiSaveBlockNolawi,
       apiToggleBlockReported: apiToggleBlockReported,

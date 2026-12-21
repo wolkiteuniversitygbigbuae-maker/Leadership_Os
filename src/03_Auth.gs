@@ -56,24 +56,68 @@ const Auth = {
       role_label_am: APP_CONFIG.ROLE_LABELS_AM[person.system_role] || person.system_role
     };
 
-    CacheService.getScriptCache().put('LOS_SESS_' + token, JSON.stringify(sessionUser), APP_CONFIG.SESSION_TTL_SEC);
+    const expAt = Date.now() + (7 * 24 * 60 * 60 * 1000); // 7 ቀን የሚቆይ ቋሚ ሴሽን (Deploy ቢደረግም አይጠፋም!)
+    const sessPayload = JSON.stringify({ user: sessionUser, exp: expAt });
+    try {
+      CacheService.getScriptCache().put('LOS_SESS_' + token, sessPayload, APP_CONFIG.SESSION_TTL_SEC);
+    } catch (e) {}
+    try {
+      const props = PropertiesService.getScriptProperties();
+      props.setProperty('LOS_SESS_' + token, sessPayload);
+      this._pruneOldSessions_(props);
+    } catch (e) {}
     Audit.log(sessionUser, 'LOGIN_OK', 'AUTH', person.person_id, 'ወደ ሲስተሙ ገብተዋል');
 
     return { token: token, user: sessionUser };
   },
 
+  _pruneOldSessions_: function(props) {
+    try {
+      const all = props.getProperties();
+      const now = Date.now();
+      const keys = Object.keys(all).filter(function(k) { return k.indexOf('LOS_SESS_') === 0; });
+      if (keys.length < 30) return;
+      keys.forEach(function(k) {
+        try {
+          const parsed = JSON.parse(all[k]);
+          if (!parsed.exp || parsed.exp < now) props.deleteProperty(k);
+        } catch (e) {
+          props.deleteProperty(k);
+        }
+      });
+    } catch (e) {}
+  },
+
   logout: function(token) {
     if (token) {
       try { CacheService.getScriptCache().remove('LOS_SESS_' + token); } catch (e) {}
+      try { PropertiesService.getScriptProperties().deleteProperty('LOS_SESS_' + token); } catch (e) {}
     }
     return { loggedOut: true };
   },
 
   requireSession: function(token) {
     if (!token) throw new Error('SESSION_EXPIRED');
-    const raw = CacheService.getScriptCache().get('LOS_SESS_' + token);
+    const key = 'LOS_SESS_' + token;
+    const cache = CacheService.getScriptCache();
+    let raw = cache.get(key);
+    if (!raw) {
+      raw = PropertiesService.getScriptProperties().getProperty(key);
+      if (raw) {
+        try { cache.put(key, raw, APP_CONFIG.SESSION_TTL_SEC); } catch (e) {}
+      }
+    }
     if (!raw) throw new Error('SESSION_EXPIRED');
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    // Support both legacy plain sessionUser and new {user, exp}
+    if (parsed && parsed.user) {
+      if (parsed.exp && parsed.exp < Date.now()) {
+        this.logout(token);
+        throw new Error('SESSION_EXPIRED');
+      }
+      return parsed.user;
+    }
+    return parsed;
   },
 
   requireRole: function(token, allowedRoles) {

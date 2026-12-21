@@ -19,9 +19,10 @@ const SCHEMA_DEF = {
   NOTIFICATIONS: ['notif_id', 'notif_type', 'target_role', 'target_dept_id', 'target_person_id', 'severity', 'title_am', 'message_am', 'ref_id', 'is_read', 'ack_by_csv', 'created_by', 'created_at'],
   SETTINGS: ['key', 'value', 'description_am', 'updated_at'],
   AUDIT_LOG: ['audit_id', 'timestamp', 'actor_id', 'actor_role', 'action', 'entity', 'entity_id', 'summary'],
-  CARE_MEMBERS: ['member_id', 'full_name', 'phone', 'batch', 'dept_study', 'dorm_block', 'source_dept', 'assigned_sub_dept', 'last_checked_at', 'status', 'notes', 'updated_at'],
+  CARE_MEMBERS: ['member_id', 'full_name', 'phone', 'batch', 'dept_study', 'dorm_block', 'source_dept', 'assigned_sub_dept', 'group_id', 'last_checked_at', 'status', 'notes', 'updated_at'],
   BLOCKS_NOLAWI: ['block_id', 'label_am', 'campus_zone', 'gender_type', 'rep_name', 'rep_phone', 'nolawi_reported', 'last_report_date', 'notes', 'updated_at'],
-  CONFESSION_FATHERS: ['father_id', 'father_name', 'rep_names', 'total_children', 'families_count', 'confessed_count', 'communion_count', 'last_gubae_date', 'family_followup_ok', 'notes', 'updated_at']
+  CONFESSION_FATHERS: ['father_id', 'father_name', 'rep_names', 'total_children', 'families_count', 'confessed_count', 'communion_count', 'last_gubae_date', 'family_followup_ok', 'notes', 'updated_at'],
+  CARE_GROUPS: ['group_id', 'dept_id', 'group_name', 'leader_member_id', 'leader_name', 'leader_phone', 'tue_prayer_ok', 'cafe_lunch_ok', 'church_ok', 'meeting_ok', 'msg_sent_ok', 'chair_only_work_note', 'week_label', 'updated_at']
 };
 
 /**
