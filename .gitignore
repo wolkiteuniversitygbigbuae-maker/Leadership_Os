@@ -41,3 +41,5 @@ start-local.bat
 dev-server.js
 .gas-url
 start-local.bat
+
+android-apk/www/index.html
