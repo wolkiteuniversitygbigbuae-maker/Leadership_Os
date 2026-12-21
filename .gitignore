@@ -43,3 +43,5 @@ dev-server.js
 start-local.bat
 
 android-apk/www/index.html
+
+pwa-dist/

@@ -169,7 +169,21 @@
     const t = localStorage.getItem('los_theme') || 'midnight';
     document.documentElement.setAttribute('data-theme', t);
     if (localStorage.getItem('los_wide') === '1') document.body.classList.add('wide-mode');
+    try {
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      const tipEl = document.getElementById('iosInstallTip');
+      if (isIos && !isStandalone && !localStorage.getItem('los_ios_tip_hidden') && tipEl) {
+        tipEl.classList.remove('hidden');
+      }
+    } catch (e) {}
   })();
+
+  function dismissIosTip() {
+    localStorage.setItem('los_ios_tip_hidden', '1');
+    const el = document.getElementById('iosInstallTip');
+    if (el) el.classList.add('hidden');
+  }
 
   function setTheme(name) {
     document.documentElement.setAttribute('data-theme', name);
@@ -3208,6 +3222,57 @@
     renderCurrentTab();
   }
 
+  function downloadIphoneCalendarReminders() {
+    const prefs = loadReminderPrefs();
+    const items = buildSplitDailyReminders();
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const dtDate = '' + y + m + d;
+    const stamp = now.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+
+    const escIcs = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//WKU Gibi Gubae//Bete Pawlos//AM',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:ቤተ ጳውሎስ — የዕለቱ ሥራ አስታዋሽ',
+      'X-WR-TIMEZONE:Africa/Addis_Ababa'
+    ];
+
+    items.forEach(it => {
+      const hm = String(prefs[it.slot] || '07:00').split(':');
+      const hh = String(parseInt(hm[0], 10) || 7).padStart(2, '0');
+      const mm = String(parseInt(hm[1], 10) || 0).padStart(2, '0');
+      const endDateObj = new Date(y, now.getMonth(), now.getDate(), parseInt(hh, 10), parseInt(mm, 10) + 15);
+      const ehh = String(endDateObj.getHours()).padStart(2, '0');
+      const emm = String(endDateObj.getMinutes()).padStart(2, '0');
+
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:bete-pawlos-daily-' + it.slot + '@wku.gg');
+      lines.push('DTSTAMP:' + stamp);
+      lines.push('DTSTART;TZID=Africa/Addis_Ababa:' + dtDate + 'T' + hh + mm + '00');
+      lines.push('DTEND;TZID=Africa/Addis_Ababa:' + dtDate + 'T' + ehh + emm + '00');
+      lines.push('RRULE:FREQ=DAILY');
+      lines.push('SUMMARY:' + escIcs(it.title));
+      lines.push('DESCRIPTION:' + escIcs(it.body + '\nቤተ ጳውሎስን ከፍተው ይመልከቱ።'));
+      lines.push('BEGIN:VALARM');
+      lines.push('TRIGGER:PT0S');
+      lines.push('ACTION:DISPLAY');
+      lines.push('DESCRIPTION:' + escIcs(it.title));
+      lines.push('END:VALARM');
+      lines.push('END:VEVENT');
+    });
+
+    lines.push('END:VCALENDAR');
+    downloadBlob('Bete_Pawlos_Daily_Reminders.ics', lines.join('\r\n'), 'text/calendar;charset=utf-8');
+    showToast('የቀን መቁጠሪያ ፋይሉ ተዘጋጅቷል — «Add All» ብለው ያስቀምጡት!');
+  }
+
   function renderRemindersSubScreen() {
     const prefs = loadReminderPrefs();
     const items = buildSplitDailyReminders();
@@ -3240,6 +3305,10 @@
           <div class="field"><label>ምሽት (ዝመና እና የዕለት ጆርናል)</label><input id="remEve" type="time" value="${esc(prefs.evening)}"></div>
           <button type="submit" class="btn btn-primary btn-block">${ICO.check} የማስታወሻ ሰዓቶችን አስቀምጥ</button>
         </form>
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+          <div class="item-meta" style="margin-bottom:8px;">የiPhone ተጠቃሚ ከሆኑ 3ቱን ዕለታዊ አስታዋሾች በ1 ንካ ወደ ስልክዎ ቀን መቁጠሪያ ማስገባት ይችላሉ፦</div>
+          <button type="button" class="btn btn-ghost btn-block" onclick="downloadIphoneCalendarReminders()">${ICO.cal} ለiPhone — ወደ ቀን መቁጠሪያ አስገባ</button>
+        </div>
       </div>
 
       <div class="card">
