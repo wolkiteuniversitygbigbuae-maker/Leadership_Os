@@ -1,12 +1,16 @@
-name: Build Bete Pawlos Android APK
+name: Build & Release Bete Pawlos Android APK
 
 on:
   push:
     branches: [ main ]
     paths:
+      - 'src/**'
       - 'android-apk/**'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-android-apk:
@@ -26,6 +30,21 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Bundle latest src/ UI into android-apk/www/index.html
+        run: |
+          node -e '
+            const fs = require("fs");
+            const idx = fs.readFileSync("src/Index.html", "utf8");
+            const css = fs.readFileSync("src/Styles.html", "utf8");
+            const js  = fs.readFileSync("src/AppJs.html", "utf8");
+            const bundled = idx
+              .replace("<?!= include('Styles'); ?>", () => css)
+              .replace("<?!= include('AppJs'); ?>", () => js);
+            fs.mkdirSync("android-apk/www", { recursive: true });
+            fs.writeFileSync("android-apk/www/index.html", bundled, "utf8");
+            console.log("Bundled v7.6 UI into android-apk/www/index.html (" + bundled.length + " chars)");
+          '
+
       - name: Inject Apps Script Web App URL (if GitHub Secret GAS_WEB_APP_URL is set)
         env:
           GAS_URL: ${{ secrets.GAS_WEB_APP_URL }}
@@ -42,7 +61,7 @@ jobs:
             echo "No GAS_WEB_APP_URL secret set; users can enter URL in-app."
           fi
 
-      - name: Install Capacitor, Generate Brand Icon & Splash, Build Android Project
+      - name: Install Capacitor (with LocalNotifications), Generate Assets & Sync Android
         working-directory: android-apk
         run: |
           npm install
@@ -58,10 +77,33 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp android-apk/android/app/build/outputs/apk/debug/app-debug.apk Bete-Pawlos-v7.2.apk
+          cp android-apk/android/app/build/outputs/apk/debug/app-debug.apk Bete-Pawlos-v7.6.apk
 
       - name: Upload Downloadable APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Bete-Pawlos-Android-APK
-          path: Bete-Pawlos-v7.2.apk
+          name: Bete-Pawlos-Android-APK-v7.6
+          path: Bete-Pawlos-v7.6.apk
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v7.6
+          name: ቤተ ጳውሎስ — የአመራር ማዕከል (v7.6)
+          make_latest: true
+          body: |
+            ## ቤተ ጳውሎስ — የአመራር ማዕከል (v7.6)
+            የወልቂጤ ዩኒቨርሲቲ ዋና ግቢ ጉባኤ • የአባላት ጉዳይ ክፍል
+
+            ### በዚህ እትም የተካተቱ ዋና ማሻሻያዎች
+            - **የ2019 ዓ.ም የተጠናቀቀ ዕቅድ፦** 80% ስልታዊ (36) + 20% ክፍላዊ/ወቅታዊ (26) = 62 ተግባራት • 100,000 ብር (ለ3 ዙር የሕይወት ቀን)
+            - **ንጹህ ሰብ-ስክሪኖች እና SVG ገጽታ፦** ያለ ኢሞጂ ንጹህ UI በ`ቤቴ`፣ `ፕላነር`፣ `መዋቅር` እና `ማዕከል`
+            - **የዕለቱ ሥራ ሎካል አስታዋሽ፦** ከአፑ ውጪና ያለ ኢንተርኔት በቀን 3 ጊዜ (ጠዋት፣ ከሰዓት፣ ምሽት) የሚያስታውስ (`@capacitor/local-notifications`)
+            - **100% ሎካል ባለ ሁለት ክፍል ጆርናል፦** የአገልግሎት + የግል ጆርናል (በተጠቃሚው ስልክ ላይ ብቻ የሚቀመጥ)
+            - **እንደየክፍሉ የተለየ የ15 ሰከንድ ሪፖርት፦** ሲስተሙ ራሱ አደራጅቶ ፕሮፌሽናል ሳምንታዊ ሪፖርት የሚያቀርብ
+            - **ባለ 3 ደረጃ የ8–10 አባላት ቡድኖች፦** ዋና ሰብሳቢ → ንዑስ ክፍል → የቡድን መሪ
+
+            ### መጫኛ
+            ከታች **`Bete-Pawlos-v7.6.apk`** አውርደው ስልክዎ ላይ ይጫኑት።
+          files: |
+            Bete-Pawlos-v7.6.apk
