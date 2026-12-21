@@ -30,36 +30,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Bundle latest src/ UI into android-apk/www/index.html
-        run: |
-          node -e '
-            const fs = require("fs");
-            const idx = fs.readFileSync("src/Index.html", "utf8");
-            const css = fs.readFileSync("src/Styles.html", "utf8");
-            const js  = fs.readFileSync("src/AppJs.html", "utf8");
-            const bundled = idx
-              .replace("<?!= include('Styles'); ?>", () => css)
-              .replace("<?!= include('AppJs'); ?>", () => js);
-            fs.mkdirSync("android-apk/www", { recursive: true });
-            fs.writeFileSync("android-apk/www/index.html", bundled, "utf8");
-            console.log("Bundled v7.6 UI into android-apk/www/index.html (" + bundled.length + " chars)");
-          '
-
-      - name: Inject Apps Script Web App URL (if GitHub Secret GAS_WEB_APP_URL is set)
+      - name: Bundle latest src/ UI & Inject GAS_WEB_APP_URL
         env:
           GAS_URL: ${{ secrets.GAS_WEB_APP_URL }}
-        run: |
-          if [ -n "$GAS_URL" ]; then
-            node -e '
-              const fs = require("fs");
-              const p = "android-apk/www/index.html";
-              const html = fs.readFileSync(p, "utf8").replace("__BETE_PAWLOS_API_URL__", process.env.GAS_URL);
-              fs.writeFileSync(p, html, "utf8");
-              console.log("Injected GAS_WEB_APP_URL into APK successfully!");
-            '
-          else
-            echo "No GAS_WEB_APP_URL secret set; users can enter URL in-app."
-          fi
+        run: node android-apk/bundle.js
 
       - name: Install Capacitor (with LocalNotifications), Generate Assets & Sync Android
         working-directory: android-apk
